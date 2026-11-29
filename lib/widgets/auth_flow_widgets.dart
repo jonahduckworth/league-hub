@@ -43,12 +43,14 @@ class AuthHeroHeader extends StatelessWidget {
   final String title;
   final String subtitle;
   final IconData icon;
+  final String iconAssetPath;
 
   const AuthHeroHeader({
     super.key,
     required this.title,
     required this.subtitle,
     this.icon = Icons.sports_hockey_outlined,
+    this.iconAssetPath = 'assets/brand/league-hub-app-icon-1024.png',
   });
 
   @override
@@ -63,11 +65,11 @@ class AuthHeroHeader extends StatelessWidget {
             child: ClipRRect(
               borderRadius: BorderRadius.circular(18),
               child: Image.asset(
-                'assets/brand/league-hub-app-icon-1024.png',
+                iconAssetPath,
                 width: 68,
                 height: 68,
                 fit: BoxFit.contain,
-                semanticLabel: 'League Hub',
+                semanticLabel: title,
                 errorBuilder: (_, __, ___) => Icon(
                   icon,
                   size: 42,

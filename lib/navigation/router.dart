@@ -14,6 +14,7 @@ import 'route_guard.dart';
 import 'route_motion.dart';
 import 'shell_navigation.dart';
 import '../core/constants.dart';
+import '../core/portal_configuration.dart';
 import '../screens/login_screen.dart';
 import '../screens/dashboard_screen.dart';
 import '../screens/contacts_screen.dart';
@@ -23,6 +24,7 @@ import '../screens/chat_list_screen.dart';
 import '../screens/chat_conversation_screen.dart';
 import '../screens/new_chat_screen.dart';
 import '../screens/policy_screen.dart';
+import '../screens/portal_access_screen.dart';
 import '../screens/announcements_screen.dart';
 import '../screens/schedule_screen.dart';
 import '../screens/profile_screen.dart';
@@ -308,13 +310,14 @@ final router = GoRouter(
   initialLocation: '/',
   refreshListenable: _authNotifier,
   redirect: (context, state) {
-    final isLoggedIn = FirebaseAuth.instance.currentUser != null;
+    final firebaseUser = FirebaseAuth.instance.currentUser;
     final location = state.matchedLocation;
     return routeRedirectForAuthState(
-      isLoggedIn: isLoggedIn,
+      isLoggedIn: firebaseUser != null,
       location: location,
-      user: _cachedAppUser,
+      user: firebaseUser?.uid == _cachedAppUser?.id ? _cachedAppUser : null,
       requestedAfterLogin: state.uri.queryParameters['redirect'],
+      portal: PortalConfiguration.current,
     );
   },
   routes: [
@@ -346,6 +349,14 @@ final router = GoRouter(
       path: '/app/announcements/:id',
       redirect: (context, state) =>
           '/announcements/${Uri.encodeComponent(state.pathParameters['id']!)}',
+    ),
+    GoRoute(
+      path: portalAccessPath,
+      pageBuilder: (context, state) => _shellTransitionPage(
+        state,
+        const PortalAccessScreen(),
+        motion: _ShellPageMotion.scaleFade,
+      ),
     ),
     GoRoute(
       path: '/unauthorized',

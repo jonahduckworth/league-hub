@@ -2,6 +2,7 @@ import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:firebase_auth_mocks/firebase_auth_mocks.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:league_hub/core/constants.dart';
+import 'package:league_hub/core/portal_configuration.dart';
 import 'package:league_hub/models/hub.dart';
 import 'package:league_hub/models/invitation.dart';
 import 'package:league_hub/models/league.dart';
@@ -104,6 +105,79 @@ void main() {
   // ---------------------------------------------------------------------------
   // createAccountFromInvite
   // ---------------------------------------------------------------------------
+
+  group('branded portal membership', () {
+    const portal = PortalConfiguration(
+      brand: PortalBrand.hsl,
+      configuredOrganizationId: 'silent-ice-hsl',
+    );
+
+    test('wrong portal invite is denied before creating the user', () async {
+      final portalAuth = AuthService(
+        auth: mockAuth,
+        firestore: fakeFirestore,
+        portal: portal,
+      );
+      final invitation = Invitation(
+        id: 'fsl-invitation',
+        orgId: 'silent-ice-fsl',
+        email: 'member@example.com',
+        role: 'staff',
+        hubIds: [],
+        teamIds: [],
+        invitedBy: 'admin',
+        invitedByName: 'Admin',
+        createdAt: DateTime.utc(2026),
+        status: InvitationStatus.pending,
+        token: 'invite-token',
+      );
+
+      await expectLater(
+        portalAuth.createAccountFromInvite(
+          invitation.email,
+          'password123',
+          'Member',
+          invitation,
+        ),
+        throwsA(isA<PortalInvitationException>()),
+      );
+      expect(portalAuth.currentUser, isNull);
+      expect((await fakeFirestore.collection('users').get()).docs, isEmpty);
+    });
+
+    test('profile from another portal is withheld and changes are rechecked',
+        () async {
+      final portalAuth = AuthService(
+        auth: mockAuth,
+        firestore: fakeFirestore,
+        portal: portal,
+      );
+      final credential = await auth.createAccount(
+        'member@example.com',
+        'password123',
+        'Member',
+      );
+      final uid = credential.user!.uid;
+      await _seedUserDoc(
+        fakeFirestore,
+        uid: uid,
+        email: 'member@example.com',
+        displayName: 'Member',
+      );
+      final user = fakeFirestore.collection('users').doc(uid);
+      await user.update({'orgId': 'silent-ice-fsl'});
+
+      expect(await portalAuth.getCurrentAppUser(), isNull);
+      expect(await portalAuth.watchAppUser(uid).first, isNull);
+
+      await user.update({'orgId': 'silent-ice-hsl'});
+      expect((await portalAuth.getCurrentAppUser())?.id, uid);
+      expect((await portalAuth.watchAppUser(uid).first)?.id, uid);
+
+      await user.update({'isActive': false});
+      expect(await portalAuth.watchAppUser(uid).first, isNull);
+    });
+  });
 
   group('createAccountFromInvite', () {
     test('creates Auth user and writes Firestore doc with invite data',

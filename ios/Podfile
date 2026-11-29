@@ -7,6 +7,15 @@ project 'Runner', {
   'Debug' => :debug,
   'Profile' => :release,
   'Release' => :release,
+  'Debug-leaguehub' => :debug,
+  'Release-leaguehub' => :release,
+  'Profile-leaguehub' => :release,
+  'Debug-hsl' => :debug,
+  'Release-hsl' => :release,
+  'Profile-hsl' => :release,
+  'Debug-fsl' => :debug,
+  'Release-fsl' => :release,
+  'Profile-fsl' => :release,
 }
 
 def flutter_root

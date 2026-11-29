@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../core/design_system.dart';
+import '../core/portal_configuration.dart';
 import '../core/utils.dart';
 import '../providers/auth_provider.dart';
 import '../widgets/app_glass.dart';
@@ -113,13 +114,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final brand = PortalConfiguration.current.brand;
     return AuthFlowScaffold(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const AuthHeroHeader(
-            title: 'League Hub',
-            subtitle: 'Sign in to manage your leagues',
+          AuthHeroHeader(
+            title: brand.displayName,
+            subtitle: brand.isBranded
+                ? 'Sign in to manage your league'
+                : 'Sign in to manage your leagues',
+            iconAssetPath: brand.iconAssetPath,
           ),
           const SizedBox(height: 38),
           GlassTextFormField(
@@ -168,11 +173,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             ),
           ),
           const SizedBox(height: 8),
-          const Text(
-            'New leagues are set up by League Hub. League admins can invite '
-            'managers and staff.',
+          Text(
+            brand.isBranded
+                ? 'League admins can invite managers and staff.'
+                : 'New leagues are set up by League Hub. League admins can invite '
+                    'managers and staff.',
             textAlign: TextAlign.center,
-            style: TextStyle(
+            style: const TextStyle(
               color: AppGlassColors.inkMuted,
               fontSize: 12,
               fontWeight: FontWeight.w600,

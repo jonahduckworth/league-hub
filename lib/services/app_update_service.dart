@@ -6,6 +6,8 @@ import 'package:flutter/services.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../core/portal_configuration.dart';
+
 enum AppUpdatePlatform { android, ios, unsupported }
 
 enum AppUpdateStatus { upToDate, updateRequired, unavailable }
@@ -76,6 +78,7 @@ List<int>? _parseVersion(String version) {
 AppUpdateCheckResult appStoreResultFromLookup({
   required String installedVersion,
   required Object? responseData,
+  String? expectedBundleId,
 }) {
   try {
     final decoded = responseData is String
@@ -92,7 +95,8 @@ AppUpdateCheckResult appStoreResultFromLookup({
     final app = Map<String, dynamic>.from(results.first as Map);
     final availableVersion = app['version'] as String?;
     final storeUrl = app['trackViewUrl'] as String?;
-    if (availableVersion == null ||
+    if ((expectedBundleId != null && app['bundleId'] != expectedBundleId) ||
+        availableVersion == null ||
         storeUrl == null ||
         !storeUrl.startsWith('https://')) {
       return AppUpdateCheckResult.unavailable(
@@ -122,10 +126,10 @@ AppUpdateCheckResult appStoreResultFromLookup({
 class StoreAppUpdateService implements AppUpdateService {
   static const _androidChannel = MethodChannel('league_hub/app_update');
   static const _appStoreLookupUrl = 'https://itunes.apple.com/lookup';
-  static const _appStoreId = 6774679631;
   static const _appStoreCacheWindow = Duration(minutes: 5);
 
   final Dio _dio;
+  final PortalConfiguration _portal;
   final Future<PackageInfo> Function() _packageInfoLoader;
   final AppUpdatePlatform Function() _platformResolver;
   final DateTime Function() _now;
@@ -135,7 +139,9 @@ class StoreAppUpdateService implements AppUpdateService {
     Future<PackageInfo> Function()? packageInfoLoader,
     AppUpdatePlatform Function()? platformResolver,
     DateTime Function()? now,
-  })  : _dio = dio ??
+    PortalConfiguration? portal,
+  })  : _portal = portal ?? PortalConfiguration.current,
+        _dio = dio ??
             Dio(
               BaseOptions(
                 connectTimeout: const Duration(seconds: 5),
@@ -213,6 +219,13 @@ class StoreAppUpdateService implements AppUpdateService {
   }
 
   Future<AppUpdateCheckResult> _checkAppStore(PackageInfo packageInfo) async {
+    final appStoreId = _portal.appStoreId;
+    if (appStoreId == null) {
+      return AppUpdateCheckResult.unavailable(
+        platform: AppUpdatePlatform.ios,
+        installedVersion: packageInfo.version,
+      );
+    }
     try {
       // Apple can keep the bundle-ID lookup cached across a store release.
       // A stable numeric ID avoids ambiguous matches, while a shared five-minute
@@ -223,7 +236,7 @@ class StoreAppUpdateService implements AppUpdateService {
       final response = await _dio.get<Object?>(
         _appStoreLookupUrl,
         queryParameters: {
-          'id': _appStoreId,
+          'id': appStoreId,
           'country': 'ca',
           '_cb': cacheBucket,
         },
@@ -232,6 +245,8 @@ class StoreAppUpdateService implements AppUpdateService {
       return appStoreResultFromLookup(
         installedVersion: packageInfo.version,
         responseData: response.data,
+        expectedBundleId:
+            _portal.brand.isBranded ? _portal.brand.iosBundleId : null,
       );
     } catch (_) {
       return AppUpdateCheckResult.unavailable(

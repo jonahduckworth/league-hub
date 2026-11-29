@@ -1,13 +1,16 @@
+import '../core/portal_configuration.dart';
 import '../models/app_user.dart';
 import '../services/permission_service.dart';
 
 const _permissionService = PermissionService();
+const portalAccessPath = '/portal-access';
 
 String? routeRedirectForAuthState({
   required bool isLoggedIn,
   required String location,
   required AppUser? user,
   String? requestedAfterLogin,
+  PortalConfiguration? portal,
 }) {
   final appLocation = canonicalAppLinkLocation(location);
   if (appLocation != location) return appLocation;
@@ -28,6 +31,27 @@ String? routeRedirectForAuthState({
       queryParameters: {'redirect': location},
     ).toString();
   }
+  if (isLoggedIn && portal != null && portal.brand.isBranded) {
+    if (!portal.allowsUser(user)) {
+      if (location == portalAccessPath || (isOnAcceptInvite && user == null)) {
+        return null;
+      }
+      final destination = isOnLogin ? requestedAfterLogin : location;
+      return Uri(
+        path: portalAccessPath,
+        queryParameters: {
+          'redirect': safePostLoginLocation(destination) ?? '/',
+        },
+      ).toString();
+    }
+    if (location == portalAccessPath) {
+      return safePostLoginLocation(requestedAfterLogin) ?? '/';
+    }
+    if (location == '/settings/app-icon') return '/settings';
+  } else if (location == portalAccessPath) {
+    return '/';
+  }
+
   if (isLoggedIn && isOnLogin) {
     if (user == null) return null;
     return safePostLoginLocation(requestedAfterLogin) ?? '/';
@@ -59,6 +83,6 @@ String? safePostLoginLocation(String? value) {
   }
   final uri = Uri.tryParse(value);
   if (uri == null || uri.hasScheme || uri.hasAuthority) return null;
-  if (uri.path == '/login') return null;
+  if (uri.path == '/login' || uri.path == portalAccessPath) return null;
   return value;
 }
