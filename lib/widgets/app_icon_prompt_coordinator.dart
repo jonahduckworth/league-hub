@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/design_system.dart';
 import '../core/utils.dart';
+import '../core/portal_configuration.dart';
 import '../models/league.dart';
 import '../providers/auth_provider.dart';
 import '../providers/data_providers.dart';
@@ -45,6 +46,7 @@ class _AppIconPromptCoordinatorState
 
   @override
   Widget build(BuildContext context) {
+    if (PortalConfiguration.current.brand.isBranded) return widget.child;
     final userAsync = ref.watch(currentUserProvider);
     final leaguesAsync = ref.watch(leaguesProvider);
     final user = userAsync.valueOrNull;

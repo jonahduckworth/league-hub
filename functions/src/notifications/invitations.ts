@@ -284,6 +284,7 @@ export const onInvitationEmailCreated = onFirestoreCreated(
     const organizationName = stringValue(organizationSnapshot.data()?.name) ||
       "your organization";
     const message = buildInvitationEmail({
+      orgId: event.params.orgId,
       recipientName: stringValue(invitation.displayName) || null,
       organizationName,
       role: stringValue(invitation.role),

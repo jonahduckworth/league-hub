@@ -175,6 +175,56 @@ describe("useAdminData scope isolation", () => {
     cleanup();
   });
 
+  const hsl = { orgId: "silent-ice-hsl", brandId: "hsl" } as const;
+
+  it.each(["managerAdmin", "superAdmin", "staff"] as UserRole[])(
+    "does not query HSL from an FSL %s account",
+    (role) => {
+      const viewer = appUser("viewer", role, "silent-ice-fsl");
+      const { result } = renderHook(() => useAdminData(viewer, hsl));
+
+      expect(result.current.selectedOrgId).toBeUndefined();
+      expect(firestoreMocks.onSnapshot).not.toHaveBeenCalled();
+      expect(firestoreMocks.getDocs).not.toHaveBeenCalled();
+    }
+  );
+
+  it("does not look up another organization even when a platform owner has one in their profile", async () => {
+    const owner = appUser("owner", "platformOwner", "silent-ice-fsl");
+    const { result } = renderHook(() => useAdminData(owner, hsl));
+
+    expect(subscriptions.map(({ reference }) => reference.path)).toEqual(["organizations/silent-ice-hsl"]);
+    expect(result.current.selectedOrgId).toBeUndefined();
+
+    const orgSnapshot = subscriptionFor("organizations/silent-ice-hsl");
+    act(() => orgSnapshot.next(documentSnapshot(record("silent-ice-hsl", { portalBrand: "fsl" }))));
+    expect(result.current.selectedOrgId).toBeUndefined();
+    expect(firestoreMocks.getDocs).not.toHaveBeenCalled();
+
+    act(() => orgSnapshot.next(documentSnapshot(record("silent-ice-hsl", { name: "Hockey Super League", portalBrand: "hsl" }))));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.selectedOrgId).toBe("silent-ice-hsl");
+
+    act(() => result.current.setSelectedOrgId("silent-ice-fsl"));
+    expect(result.current.selectedOrgId).toBe("silent-ice-hsl");
+    expect(subscriptions.map(({ reference }) => reference.path).some((path) => path.includes("silent-ice-fsl"))).toBe(false);
+    expect(firestoreMocks.getDocs).toHaveBeenCalledWith(expect.objectContaining({ path: "organizations/silent-ice-hsl/leagues" }));
+  });
+
+  it("validates a matching manager's organization without opening full-admin feeds", async () => {
+    const manager = appUser("manager", "managerAdmin", "silent-ice-hsl");
+    const { result } = renderHook(() => useAdminData(manager, hsl));
+    const orgSnapshot = subscriptionFor("organizations/silent-ice-hsl");
+
+    expect(result.current.selectedOrgId).toBeUndefined();
+    act(() => orgSnapshot.next(documentSnapshot(record("silent-ice-hsl", { portalBrand: "hsl" }))));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    expect(result.current.selectedOrgId).toBe("silent-ice-hsl");
+    expect(firestoreMocks.getDocs).not.toHaveBeenCalled();
+    expect(subscriptions.map(({ reference }) => reference.path)).toEqual(["organizations/silent-ice-hsl"]);
+  });
+
   it("constrains active chat rooms to the selected organization for Firestore rules", async () => {
     const admin = appUser("admin", "superAdmin", "org-a");
     renderHook(() => useAdminData(admin));

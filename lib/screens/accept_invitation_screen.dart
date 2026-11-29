@@ -2,12 +2,13 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../core/portal_configuration.dart';
 import '../core/utils.dart';
 import '../models/invitation.dart';
 import '../providers/auth_provider.dart';
 import '../providers/data_providers.dart';
 import '../services/authorized_firestore_service.dart';
-import '../services/firestore_service.dart';
+import '../services/auth_service.dart';
 import '../widgets/app_glass.dart';
 import '../widgets/auth_flow_widgets.dart';
 import '../widgets/glass_form_widgets.dart';
@@ -58,13 +59,19 @@ class _AcceptInvitationScreenState
     });
 
     try {
-      final svc = FirestoreService();
+      final svc = ref.read(firestoreServiceProvider);
       final invite = await svc.getInvitationByToken(token);
       if (!mounted) return;
       if (invite == null) {
         setState(() {
           _lookupError = 'No valid invitation found for that code. '
               'Please check the code and try again.';
+          _lookingUp = false;
+        });
+      } else if (!PortalConfiguration.current
+          .allowsOrganization(invite.orgId)) {
+        setState(() {
+          _lookupError = 'This invitation is for a different portal.';
           _lookingUp = false;
         });
       } else {
@@ -131,6 +138,8 @@ class _AcceptInvitationScreenState
       await ref.read(currentUserProvider.future);
 
       if (mounted) context.go('/');
+    } on PortalInvitationException {
+      _showError('This invitation is for a different portal.');
     } on PermissionDeniedException catch (e) {
       _showError('Permission denied: $e');
     } on FirebaseAuthException catch (e) {

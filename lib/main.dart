@@ -7,6 +7,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+import 'core/portal_configuration.dart';
 import 'core/scroll_behavior.dart';
 import 'core/theme.dart';
 import 'core/firebase_emulator.dart';
@@ -31,7 +33,35 @@ void main() async {
       statusBarBrightness: Brightness.dark,
     ),
   );
-  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  final portal = PortalConfiguration.current;
+  if (portal.brand.isBranded) {
+    try {
+      if (!portal.isConfigured || kIsWeb) {
+        throw StateError('Portal configuration is missing.');
+      }
+      final package = await PackageInfo.fromPlatform();
+      final expectedPackage = switch (defaultTargetPlatform) {
+        TargetPlatform.android => portal.brand.androidApplicationId,
+        TargetPlatform.iOS => portal.brand.iosBundleId,
+        _ => null,
+      };
+      if (package.packageName != expectedPackage) {
+        throw StateError('Portal package does not match its configuration.');
+      }
+      // The branded registrations come from the selected Android resources
+      // and iOS plist. Never fall back to the existing League Hub app ID.
+      final firebaseApp = await Firebase.initializeApp();
+      if (firebaseApp.options.projectId != 'jdb-league-hub') {
+        throw StateError('Portal Firebase project does not match.');
+      }
+    } catch (_) {
+      runApp(_PortalStartupError(portal.brand.displayName));
+      return;
+    }
+  } else {
+    await Firebase.initializeApp(
+        options: DefaultFirebaseOptions.currentPlatform);
+  }
   await configureFirebaseEmulators();
 
   // Firebase Messaging has no local emulator, so keep it entirely disabled
@@ -83,6 +113,31 @@ void main() async {
   );
 }
 
+class _PortalStartupError extends StatelessWidget {
+  const _PortalStartupError(this.displayName);
+
+  final String displayName;
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: displayName,
+      debugShowCheckedModeBanner: false,
+      home: const Scaffold(
+        body: Center(
+          child: Padding(
+            padding: EdgeInsets.all(24),
+            child: Text(
+              'This portal could not start. Contact your league administrator.',
+              textAlign: TextAlign.center,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class LeagueHubApp extends ConsumerStatefulWidget {
   const LeagueHubApp({super.key});
 
@@ -113,6 +168,10 @@ class _LeagueHubAppState extends ConsumerState<LeagueHubApp>
     unawaited(ref.read(appBadgeServiceProvider).setBadgeCount(0));
     final user = ref.read(currentUserProvider).valueOrNull;
     if (user == null) return;
+    if (PortalConfiguration.current.brand.isBranded &&
+        ref.read(authStateProvider).valueOrNull?.uid != user.id) {
+      return;
+    }
     unawaited(
       ref.read(messagingServiceProvider).refreshTokenRegistration(user.id),
     );
@@ -121,8 +180,15 @@ class _LeagueHubAppState extends ConsumerState<LeagueHubApp>
   @override
   Widget build(BuildContext context) {
     // Watch auth state to initialize notifications when a user signs in.
+    final portal = PortalConfiguration.current;
     final userAsync = ref.watch(currentUserProvider);
-    final user = userAsync.valueOrNull;
+    final profile = userAsync.valueOrNull;
+    final firebaseUser = portal.brand.isBranded
+        ? ref.watch(authStateProvider).valueOrNull
+        : null;
+    final user = !portal.brand.isBranded || profile?.id == firebaseUser?.uid
+        ? profile
+        : null;
 
     if (user != null && _notificationsUserId != user.id) {
       _notificationsUserId = user.id;
@@ -133,12 +199,17 @@ class _LeagueHubAppState extends ConsumerState<LeagueHubApp>
         ),
       );
     } else if (user == null && _notificationsUserId != null) {
+      final previousUserId = _notificationsUserId!;
       _notificationsUserId = null;
-      ref.read(messagingServiceProvider).clearActiveUser();
+      final messaging = ref.read(messagingServiceProvider);
+      messaging.clearActiveUser();
+      if (portal.brand.isBranded && firebaseUser?.uid == previousUserId) {
+        unawaited(messaging.removeToken(previousUserId));
+      }
     }
 
     return MaterialApp.router(
-      title: 'League Hub',
+      title: portal.brand.displayName,
       theme: AppTheme.lightTheme,
       scrollBehavior: const LeagueHubScrollBehavior(),
       routerConfig: router,

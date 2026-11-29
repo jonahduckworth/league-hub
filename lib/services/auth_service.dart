@@ -3,14 +3,24 @@ import 'package:firebase_auth/firebase_auth.dart';
 import '../models/app_user.dart';
 import '../models/invitation.dart';
 import '../core/constants.dart';
+import '../core/portal_configuration.dart';
+
+class PortalInvitationException implements Exception {
+  const PortalInvitationException();
+}
 
 class AuthService {
   final FirebaseAuth _auth;
   final FirebaseFirestore _db;
+  final PortalConfiguration _portal;
 
-  AuthService({FirebaseAuth? auth, FirebaseFirestore? firestore})
-      : _auth = auth ?? FirebaseAuth.instance,
-        _db = firestore ?? FirebaseFirestore.instance;
+  AuthService({
+    FirebaseAuth? auth,
+    FirebaseFirestore? firestore,
+    PortalConfiguration? portal,
+  })  : _auth = auth ?? FirebaseAuth.instance,
+        _db = firestore ?? FirebaseFirestore.instance,
+        _portal = portal ?? PortalConfiguration.current;
 
   Stream<User?> get authStateChanges => _auth.authStateChanges();
 
@@ -42,8 +52,25 @@ class AuthService {
     if (user == null) return null;
     final doc =
         await _db.collection(AppConstants.usersCollection).doc(user.uid).get();
+    return _eligibleProfile(user.uid, doc);
+  }
+
+  Stream<AppUser?> watchAppUser(String uid) => _db
+      .collection(AppConstants.usersCollection)
+      .doc(uid)
+      .snapshots()
+      .map((doc) => _eligibleProfile(uid, doc));
+
+  AppUser? _eligibleProfile(
+    String uid,
+    DocumentSnapshot<Map<String, dynamic>> doc,
+  ) {
     if (!doc.exists) return null;
-    return AppUser.fromJson({'id': doc.id, ...doc.data()!});
+    final appUser = AppUser.fromJson({'id': doc.id, ...doc.data()!});
+    if (_portal.brand.isBranded && _auth.currentUser?.uid != uid) {
+      return null;
+    }
+    return _portal.allowsUser(appUser) ? appUser : null;
   }
 
   Future<void> sendPasswordResetEmail(String email) async {
@@ -56,6 +83,9 @@ class AuthService {
     String displayName,
     Invitation invitation,
   ) async {
+    if (!_portal.allowsOrganization(invitation.orgId)) {
+      throw const PortalInvitationException();
+    }
     final credential = await _auth.createUserWithEmailAndPassword(
       email: email,
       password: password,

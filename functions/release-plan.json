@@ -1,7 +1,5 @@
 {
-  "all": false,
-  "targets": [
-    "onTeamUpdated"
-  ],
-  "reason": "Restrict administrative team-change alerts to active Owner/Admin recipients who can open the existing mobile destination."
+  "all": true,
+  "targets": [],
+  "reason": "Adds a locked IANA timezone dependency for the new schedule adapter and prepares the opt-in portal sync and branding. Requires a coordinated Functions release before merge."
 }

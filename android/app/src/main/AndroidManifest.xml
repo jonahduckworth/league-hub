@@ -24,7 +24,7 @@
         tools:node="remove" />
 
     <application
-        android:label="League Hub"
+        android:label="${appDisplayName}"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher">
@@ -67,7 +67,7 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data
                     android:scheme="https"
-                    android:host="leaguehub.ca"
+                    android:host="${appLinkHost}"
                     android:pathPrefix="/app/announcements/" />
             </intent-filter>
         </activity>
@@ -77,7 +77,7 @@
             android:exported="true"
             android:icon="@mipmap/ic_launcher_jphl"
             android:roundIcon="@mipmap/ic_launcher_jphl"
-            android:label="League Hub"
+            android:label="${appDisplayName}"
             android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
@@ -87,7 +87,7 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host="leaguehub.ca" android:pathPrefix="/app/announcements/" />
+                <data android:scheme="https" android:host="${appLinkHost}" android:pathPrefix="/app/announcements/" />
             </intent-filter>
         </activity-alias>
         <activity-alias
@@ -96,7 +96,7 @@
             android:exported="true"
             android:icon="@mipmap/ic_launcher_soccer"
             android:roundIcon="@mipmap/ic_launcher_soccer"
-            android:label="League Hub"
+            android:label="${appDisplayName}"
             android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
@@ -106,7 +106,7 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host="leaguehub.ca" android:pathPrefix="/app/announcements/" />
+                <data android:scheme="https" android:host="${appLinkHost}" android:pathPrefix="/app/announcements/" />
             </intent-filter>
         </activity-alias>
         <activity-alias
@@ -115,7 +115,7 @@
             android:exported="true"
             android:icon="@mipmap/ic_launcher_basketball"
             android:roundIcon="@mipmap/ic_launcher_basketball"
-            android:label="League Hub"
+            android:label="${appDisplayName}"
             android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
@@ -125,7 +125,7 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host="leaguehub.ca" android:pathPrefix="/app/announcements/" />
+                <data android:scheme="https" android:host="${appLinkHost}" android:pathPrefix="/app/announcements/" />
             </intent-filter>
         </activity-alias>
         <activity-alias
@@ -134,7 +134,7 @@
             android:exported="true"
             android:icon="@mipmap/ic_launcher_football"
             android:roundIcon="@mipmap/ic_launcher_football"
-            android:label="League Hub"
+            android:label="${appDisplayName}"
             android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
@@ -144,7 +144,7 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host="leaguehub.ca" android:pathPrefix="/app/announcements/" />
+                <data android:scheme="https" android:host="${appLinkHost}" android:pathPrefix="/app/announcements/" />
             </intent-filter>
         </activity-alias>
         <activity-alias
@@ -153,7 +153,7 @@
             android:exported="true"
             android:icon="@mipmap/ic_launcher_baseball"
             android:roundIcon="@mipmap/ic_launcher_baseball"
-            android:label="League Hub"
+            android:label="${appDisplayName}"
             android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
@@ -163,7 +163,7 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host="leaguehub.ca" android:pathPrefix="/app/announcements/" />
+                <data android:scheme="https" android:host="${appLinkHost}" android:pathPrefix="/app/announcements/" />
             </intent-filter>
         </activity-alias>
         <activity-alias
@@ -172,7 +172,7 @@
             android:exported="true"
             android:icon="@mipmap/ic_launcher_hockey"
             android:roundIcon="@mipmap/ic_launcher_hockey"
-            android:label="League Hub"
+            android:label="${appDisplayName}"
             android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
@@ -182,7 +182,7 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host="leaguehub.ca" android:pathPrefix="/app/announcements/" />
+                <data android:scheme="https" android:host="${appLinkHost}" android:pathPrefix="/app/announcements/" />
             </intent-filter>
         </activity-alias>
         <activity-alias
@@ -191,7 +191,7 @@
             android:exported="true"
             android:icon="@mipmap/ic_launcher_tennis"
             android:roundIcon="@mipmap/ic_launcher_tennis"
-            android:label="League Hub"
+            android:label="${appDisplayName}"
             android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
@@ -201,7 +201,7 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host="leaguehub.ca" android:pathPrefix="/app/announcements/" />
+                <data android:scheme="https" android:host="${appLinkHost}" android:pathPrefix="/app/announcements/" />
             </intent-filter>
         </activity-alias>
         <activity-alias
@@ -210,7 +210,7 @@
             android:exported="true"
             android:icon="@mipmap/ic_launcher_trophy"
             android:roundIcon="@mipmap/ic_launcher_trophy"
-            android:label="League Hub"
+            android:label="${appDisplayName}"
             android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
@@ -220,7 +220,7 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host="leaguehub.ca" android:pathPrefix="/app/announcements/" />
+                <data android:scheme="https" android:host="${appLinkHost}" android:pathPrefix="/app/announcements/" />
             </intent-filter>
         </activity-alias>
         <!-- Don't delete the meta-data below.
