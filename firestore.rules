@@ -9,10 +9,6 @@ service cloud.firestore {
       return /databases/$(database)/documents/users/$(uid);
     }
 
-    function orgPath(orgId) {
-      return /databases/$(database)/documents/organizations/$(orgId);
-    }
-
     function invitePath(orgId, inviteId) {
       return /databases/$(database)/documents/organizations/$(orgId)/invitations/$(inviteId);
     }
@@ -419,28 +415,12 @@ service cloud.firestore {
       return data.category in ['Policy', 'Waiver', 'Protocol', 'Code of Conduct', 'Other'];
     }
 
-    function canBootstrapOrg(orgId) {
-      return signedIn()
-        && exists(orgPath(orgId))
-        && get(orgPath(orgId)).data.ownerId == request.auth.uid;
-    }
-
     function canReadOrg(orgId) {
-      return isPlatformOwner() || sameOrg(orgId) || canBootstrapOrg(orgId);
+      return sameOrg(orgId);
     }
 
     function isSelf(userId) {
       return signedIn() && request.auth.uid == userId;
-    }
-
-    function isValidOwnerUserCreate(userId) {
-      return isSelf(userId)
-        && request.resource.data.id == userId
-        && request.resource.data.email == request.auth.token.email
-        && request.resource.data.role == 'platformOwner'
-        && request.resource.data.isActive == true
-        && request.resource.data.orgId is string
-        && canBootstrapOrg(request.resource.data.orgId);
     }
 
     function invitationMatchesNewUser(invite) {
@@ -1049,7 +1029,7 @@ service cloud.firestore {
     match /users/{userId} {
       allow get: if isSelf(userId) || canReadUser(resource.data);
       allow list: if canReadUser(resource.data);
-      allow create: if isValidOwnerUserCreate(userId) || isValidInvitedUserCreate(userId);
+      allow create: if isValidInvitedUserCreate(userId);
       allow update: if (
         isSelf(userId)
         && resource.data.orgId == currentOrgId()
@@ -1088,7 +1068,9 @@ service cloud.firestore {
 
     match /organizations/{orgId} {
       allow get, list: if canReadOrg(orgId);
-      allow create: if signedIn()
+      allow create: if isPlatformOwner()
+        && !(orgId in ['silent-ice-hsl', 'silent-ice-fsl'])
+        && !request.resource.data.keys().hasAny(['portalBrand', 'refBuddyScheduleIntegration'])
         && request.resource.data.ownerId == request.auth.uid
         && request.resource.data.id == orgId;
       allow update: if canManageOrg(orgId) && validOrganizationUpdate(orgId);
