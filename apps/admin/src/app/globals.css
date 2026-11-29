@@ -3,11 +3,38 @@
 @tailwind utilities;
 
 :root {
+  --portal-navy: 11 18 32;
+  --portal-navy-soft: 23 32 51;
+  --portal-accent: 15 118 110;
+  --portal-highlight: 94 234 212;
+  --portal-highlight-soft: 143 243 231;
+  --portal-hero-glow: radial-gradient(circle at top right, rgb(45 212 191 / 0.2), transparent 38%),
+    linear-gradient(135deg, #0b1220 0%, #172033 72%, #123b3a 100%);
   color-scheme: light;
   background: #f3f6fa;
   color: #101828;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
+}
+
+[data-portal-brand="hsl"] {
+  --portal-navy: 21 21 24;
+  --portal-navy-soft: 40 38 41;
+  --portal-accent: 158 35 44;
+  --portal-highlight: 255 152 154;
+  --portal-highlight-soft: 255 186 190;
+  --portal-hero-glow: radial-gradient(circle at top right, rgb(213 72 80 / 0.24), transparent 44%),
+    linear-gradient(135deg, #151518 0%, #282629 66%, #521e21 100%);
+}
+
+[data-portal-brand="fsl"] {
+  --portal-navy: 27 19 27;
+  --portal-navy-soft: 45 24 37;
+  --portal-accent: 163 25 64;
+  --portal-highlight: 255 157 182;
+  --portal-highlight-soft: 255 192 210;
+  --portal-hero-glow: radial-gradient(circle at top right, rgb(218 64 113 / 0.24), transparent 44%),
+    linear-gradient(135deg, #1b131b 0%, #2d1825 66%, #58172e 100%);
 }
 
 * {
@@ -25,7 +52,7 @@ body {
   min-height: 100vh;
   margin: 0;
   background:
-    radial-gradient(circle at 90% -10%, rgba(15, 118, 110, 0.1), transparent 30rem),
+    radial-gradient(circle at 90% -10%, rgb(var(--portal-accent) / 0.1), transparent 30rem),
     radial-gradient(circle at 0% 42%, rgba(37, 99, 235, 0.05), transparent 32rem),
     #f3f6fa;
   color: #101828;
@@ -56,12 +83,12 @@ textarea {
 }
 
 :focus-visible {
-  outline: 3px solid rgba(15, 118, 110, 0.38);
+  outline: 3px solid rgb(var(--portal-accent) / 0.38);
   outline-offset: 3px;
 }
 
 ::selection {
-  background: rgba(15, 118, 110, 0.18);
+  background: rgb(var(--portal-accent) / 0.18);
   color: #0b1220;
 }
 
@@ -133,7 +160,7 @@ textarea {
   left: 0.85rem;
   width: 2px;
   border-radius: 999px;
-  background: linear-gradient(180deg, #5eead4 0%, #cbd5e1 22%, #d8e0ea 100%);
+  background: linear-gradient(180deg, rgb(var(--portal-highlight)) 0%, #cbd5e1 22%, #d8e0ea 100%);
   content: "";
 }
 

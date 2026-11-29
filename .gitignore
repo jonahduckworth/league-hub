@@ -63,3 +63,6 @@ node_modules/
 # Store screenshot source captures and duplicate Play exports are reproducible.
 store_assets/screenshots/raw/
 store_assets/screenshots/google-play/
+
+# League-branded static Hosting output
+/apps/admin/.portal-hosting/

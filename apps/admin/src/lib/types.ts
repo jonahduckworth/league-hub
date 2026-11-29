@@ -27,9 +27,11 @@ export type Organization = {
   primaryColor?: string;
   secondaryColor?: string;
   accentColor?: string;
+  portalBrand?: "hsl" | "fsl";
   ownerId?: string;
   createdAt?: unknown;
   scheduleIntegration?: ScheduleIntegration | null;
+  refBuddyScheduleIntegration?: { enabled?: boolean } | null;
 };
 
 export type ScheduleIntegration = {
@@ -223,6 +225,8 @@ export type ScheduleEvent = {
 };
 
 export type ScheduleSyncState = {
+  provider?: "ramp" | "ref_buddy";
+  sourceAsOf?: unknown;
   status: "ok" | "warning" | "error" | "running";
   message: string;
   sourceSeasonId?: string;
