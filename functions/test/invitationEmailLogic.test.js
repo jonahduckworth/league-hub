@@ -1,4 +1,5 @@
 const assert = require("node:assert/strict");
+const { createHash } = require("node:crypto");
 const test = require("node:test");
 const {
   buildInvitationEmail,
@@ -49,6 +50,7 @@ test("accepts only canonical invitation tokens", () => {
 test("builds a complete escaped invitation email with acceptance steps", () => {
   const createdAt = new Date("2026-08-12T12:00:00.000Z");
   const email = buildInvitationEmail({
+    orgId: "jphl",
     recipientName: "Chris <Coach>",
     organizationName: "JPHL & Partners",
     invitedByName: "Jonah <Owner>",
@@ -68,6 +70,43 @@ test("builds a complete escaped invitation email with acceptance steps", () => {
   assert.match(email.html, /JPHL &amp; Partners/);
   assert.doesNotMatch(email.html, /Jonah|invited by/);
   assert.match(email.html, /abc123&lt;unsafe&gt;/);
+  // Fingerprint the full subject, text and HTML from the original template.
+  assert.equal(
+    createHash("sha256").update(JSON.stringify(email)).digest("hex"),
+    "c1cb70cc059c8d9300246c2bc82f997017a2125eb6bb60aa55a8dd487fc4e2c3",
+  );
+});
+
+test("brands exact HSL and FSL invitations and gives administrators their own sign-in link", () => {
+  const input = {
+    organizationName: "Invited league",
+    role: "managerAdmin",
+    token: "aabbccddeeff00112233445566778899",
+  };
+
+  for (const [slug, name] of [["hsl", "HSL Portal"], ["fsl", "FSL Portal"]]) {
+    const origin = `https://${slug}.leaguehub.ca`;
+    const orgId = `silent-ice-${slug}`;
+    const email = buildInvitationEmail({...input, orgId});
+
+    assert.equal(email.subject, `You're invited to join Invited league on ${name}`);
+    assert.ok(email.text.includes(`Your invitation code is: ${input.token}`));
+    const openApp = `Open ${name} if it is installed. Otherwise, open the League Hub app.`;
+    assert.ok(email.text.includes(`1. ${openApp}`));
+    assert.ok(email.html.includes(`<li>${openApp}</li>`));
+    assert.ok(email.text.includes(`After creating your account, sign in to ${name}: ${origin}`));
+    assert.ok(email.html.includes(`href="${origin}"`));
+    assert.doesNotMatch(email.html, /href="[^"]*aabbccdd/);
+
+    const staff = buildInvitationEmail({...input, orgId, role: "staff"});
+    assert.ok(staff.subject.endsWith(name));
+    assert.ok(!staff.text.includes(origin));
+    assert.ok(!staff.html.includes(origin));
+  }
+
+  const similarlyNamed = buildInvitationEmail({...input, orgId: "silent-ice-hsl-copy"});
+  assert.ok(similarlyNamed.subject.endsWith("League Hub"));
+  assert.doesNotMatch(similarlyNamed.html, /hsl\.leaguehub\.ca|fsl\.leaguehub\.ca/);
 });
 
 test("suppresses only explicitly opted-out bulk invitation admin alerts", () => {

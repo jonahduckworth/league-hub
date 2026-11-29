@@ -1,7 +1,12 @@
 {
   "all": false,
   "targets": [
-    "onTeamUpdated"
+    "adminUpdateScheduleIntegration",
+    "adminSyncSchedule",
+    "syncRampSchedules",
+    "syncRefBuddyPortalSchedules",
+    "onInvitationEmailCreated",
+    "onAnnouncementEmailCreated"
   ],
-  "reason": "Restrict administrative team-change alerts to active Owner/Admin recipients who can open the existing mobile destination."
+  "reason": "Fence the HSL and FSL schedule writers to the new organizations and use the matching portal brand for their invitation and announcement emails."
 }

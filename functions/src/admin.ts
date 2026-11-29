@@ -1,3 +1,4 @@
+import { isRefBuddyPortalOrganization } from "./schedule/refBuddyPortalScope";
 import { randomBytes } from "crypto";
 import * as admin from "firebase-admin";
 import { logger } from "firebase-functions";
@@ -622,6 +623,9 @@ export const adminGetOverview = onCall(adminRuntime, async (request) => {
 
 export const adminUpdateScheduleIntegration = onCall(adminRuntime, async (request) => {
   return withAdmin(request, "adminUpdateScheduleIntegration", async (actor, data, orgId) => {
+    if (isRefBuddyPortalOrganization(orgId)) {
+      throw new HttpsError("failed-precondition", "This organization uses Ref Buddy schedules.");
+    }
     assertScheduleAdmin(actor);
     const integration = objectValue(data.integration, "integration");
     const baseUrl = optionalString(integration.baseUrl) ??
@@ -687,6 +691,9 @@ export const adminSyncSchedule = onCall({
 }, async (request) => {
   return withAdmin(request, "adminSyncSchedule", async (actor, _data, orgId) => {
     assertScheduleAdmin(actor);
+    if (isRefBuddyPortalOrganization(orgId)) {
+      throw new HttpsError("failed-precondition", "This organization uses Ref Buddy schedules.");
+    }
     return synchronizeOrganizationSchedule(orgId);
   });
 });

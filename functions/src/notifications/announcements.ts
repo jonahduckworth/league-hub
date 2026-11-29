@@ -168,6 +168,7 @@ export const onAnnouncementEmailCreated = onFirestoreCreated(
 
       const messages = pendingRecipients.map((recipient) => {
         const message = buildAnnouncementEmail({
+          orgId,
           recipientName: recipient.displayName,
           organizationName,
           title: stringValue(announcement.title),

@@ -1,3 +1,4 @@
+import { isRefBuddyPortalOrganization } from "./refBuddyPortalScope";
 import * as admin from "firebase-admin";
 import { logger } from "firebase-functions";
 import { onSchedule } from "firebase-functions/v2/scheduler";
@@ -560,6 +561,9 @@ async function persistDiscoveredRouting(
 }
 
 export async function synchronizeOrganizationSchedule(orgId: string): Promise<ScheduleSyncResult> {
+  if (isRefBuddyPortalOrganization(orgId)) {
+    throw new Error("This organization uses Ref Buddy schedules.");
+  }
   const organization = await db.collection("organizations").doc(orgId).get();
   if (!organization.exists) throw new Error("Organization was not found.");
   const integration = integrationFromOrg(organization.data() ?? {});
@@ -665,7 +669,7 @@ export const syncRampSchedules = onSchedule({
 }, async () => {
   const organizations = await db.collection("organizations").get();
   const configured = organizations.docs.filter((organization) =>
-    integrationFromOrg(organization.data()) != null,
+    !isRefBuddyPortalOrganization(organization.id) && integrationFromOrg(organization.data()) != null,
   );
   const results = await Promise.allSettled(configured.map((organization) =>
     synchronizeOrganizationSchedule(organization.id),
