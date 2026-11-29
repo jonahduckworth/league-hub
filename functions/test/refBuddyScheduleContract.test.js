@@ -3,6 +3,7 @@ const test = require("node:test");
 const {
   prepareScheduleSnapshot,
   readScheduleIntegration,
+  refBuddyScheduleGameLimit,
   refBuddyScheduleSchema,
   signedScheduleHeaders,
 } = require("../lib/schedule/refBuddyScheduleContract");
@@ -103,12 +104,22 @@ test("projects a canonical schedule into the existing mobile contract and no cre
   assert.deepEqual(game.hubIds, ["home-hub", "away-hub"]);
   assert.deepEqual(game.leagueIds, ["hsl-league"]);
   assert.equal(game.localDate, "2026-11-29");
-  assert.equal(game.localStartTime, "22:30");
-  assert.equal(game.localEndTime, "00:00");
+  assert.equal(game.localStartTime, "23:30");
+  assert.equal(game.localEndTime, "01:00");
   assert.equal(game.endsAt.toISOString(), "2026-11-30T07:00:00.000Z");
   assert.equal(game.status, "scheduled");
   assert.equal(game.isActive, true);
   assert.equal(Object.hasOwn(game, "confirmedCrew"), false);
+});
+
+test("uses the updated venue offsets for Manitoba as well as Alberta", () => {
+  const config = readScheduleIntegration(organization(), "hsl");
+  const input = snapshot(config);
+  input.games[0].timezone = "America/Winnipeg";
+  const {events: [game]} = prepareScheduleSnapshot(input, config, now);
+  assert.equal(game.localDate, "2026-11-30");
+  assert.equal(game.localStartTime, "00:30");
+  assert.equal(game.localEndTime, "02:00");
 });
 
 test("holds incomplete, stale, future, duplicate, differently scoped, unmapped or partial responses", () => {
@@ -124,6 +135,7 @@ test("holds incomplete, stale, future, duplicate, differently scoped, unmapped o
     (value) => { value.games[0].startsAt = config.scope.to; },
     (value) => { value.games[0].timezone = "Invalid/Timezone"; },
     (value) => { value.games = []; },
+    (value) => { value.games = Array(refBuddyScheduleGameLimit + 1).fill(value.games[0]); },
   ];
   for (const change of invalid) {
     const payload = snapshot(config);
@@ -153,4 +165,17 @@ test("signs the exact read-only schedule request bytes", () => {
   const headers = signedScheduleHeaders("secret", "{}", new Date("2026-09-01T12:00:00Z"));
   assert.equal(headers["X-RefBuddy-Timestamp"], "1788264000");
   assert.equal(headers["X-RefBuddy-Signature"], "cb09a23214e084108029c36781adff9cb54741f85776995a4b4ecc4cfd79f1b2");
+});
+
+test("permits 400 uniquely identified games and holds a wider window before any write", () => {
+  const config = readScheduleIntegration(organization(), "hsl");
+  const input = snapshot(config);
+  assert.equal(refBuddyScheduleGameLimit, 400);
+  input.games = Array.from({length: refBuddyScheduleGameLimit}, (_, index) => ({
+    ...input.games[0],
+    id: "00000000-0000-4000-8000-" + (index + 1).toString().padStart(12, "0"),
+  }));
+  assert.equal(prepareScheduleSnapshot(input, config, now).events.length, 400);
+  input.games.push({...input.games[0], id: "00000000-0000-4000-8000-000000000401"});
+  assert.throws(() => prepareScheduleSnapshot(input, config, now), /not qualified/);
 });

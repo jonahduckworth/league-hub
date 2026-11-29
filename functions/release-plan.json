@@ -1,12 +1,5 @@
 {
-  "all": false,
-  "targets": [
-    "adminUpdateScheduleIntegration",
-    "adminSyncSchedule",
-    "syncRampSchedules",
-    "syncRefBuddyPortalSchedules",
-    "onInvitationEmailCreated",
-    "onAnnouncementEmailCreated"
-  ],
-  "reason": "Fence the HSL and FSL schedule writers to the new organizations and use the matching portal brand for their invitation and announcement emails."
+  "all": true,
+  "targets": [],
+  "reason": "Adds a locked IANA timezone dependency for the new schedule adapter and prepares the opt-in portal sync and branding. Requires a coordinated Functions release before merge."
 }

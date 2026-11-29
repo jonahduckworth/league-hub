@@ -1,7 +1,8 @@
 import { createHmac } from "node:crypto";
+import moment from "moment-timezone";
 
 export const refBuddyScheduleSchema = "refbuddy.league_hub.schedule.v1";
-export const refBuddyScheduleGameLimit = 5000;
+export const refBuddyScheduleGameLimit = 400;
 const dayMs = 24 * 60 * 60 * 1000;
 const sourceMaxAgeMs = 2 * 60 * 60 * 1000;
 const snapshotMaxAgeMs = 5 * 60 * 1000;
@@ -155,17 +156,13 @@ function sameScope(value: unknown, scope: ScheduleScope): boolean {
 }
 
 function localDateAndTime(date: Date, timeZone: string): { date: string; time: string } {
-  let items: Intl.DateTimeFormatPart[];
-  try {
-    items = new Intl.DateTimeFormat("en-CA", {
-      timeZone, year: "numeric", month: "2-digit", day: "2-digit",
-      hour: "2-digit", minute: "2-digit", hourCycle: "h23",
-    }).formatToParts(date);
-  } catch {
+  // Use the locked IANA data across Node hosts. System ICU versions can
+  // disagree about the November 2026 Canadian time changes.
+  if (!moment.tz.zone(timeZone)) {
     throw new ScheduleHold("Invalid event timezone.");
   }
-  const parts = Object.fromEntries(items.map((item) => [item.type, item.value]));
-  return { date: `${parts.year}-${parts.month}-${parts.day}`, time: `${parts.hour}:${parts.minute}` };
+  const local = moment.tz(date, timeZone);
+  return { date: local.format("YYYY-MM-DD"), time: local.format("HH:mm") };
 }
 
 function score(value: unknown): number | null {

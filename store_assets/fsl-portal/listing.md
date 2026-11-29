@@ -10,6 +10,7 @@
 | Support and account deletion | https://leaguehub.ca/support |
 | Portal | https://fsl.leaguehub.ca |
 | Android listing icon | `play-icon-512.png` |
+| Play feature graphic | `play-feature-graphic-1024x500.png` |
 | iOS icon master | `../../assets/brand/fsl-portal-app-icon-1024.png` |
 
 ## Description

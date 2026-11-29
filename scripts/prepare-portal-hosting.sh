@@ -35,6 +35,8 @@ if [[ -n "$fingerprint" ]]; then
     [{relation:["delegate_permission/common.handle_all_urls"],
       target:{namespace:"android_app",package_name:$package,sha256_cert_fingerprints:[$fingerprint]}}]
   ' > "$output/.well-known/assetlinks.json"
+else
+  printf '[]\n' > "$output/.well-known/assetlinks.json"
 fi
 
 cat > "$output/open-app.html" <<HTML
@@ -57,8 +59,17 @@ cat > "$output/open-app.html" <<HTML
     <img src="/portal-$brand.png" alt="" width="72" height="72">
     <h1>Open $name</h1>
     <p>Open the announcement from the $name app. If you need help installing it, use your league’s onboarding instructions.</p>
+    <p><a id="open-league-hub" hidden>Open in League Hub</a></p>
     <p><a href="/">Go to the admin portal</a> · <a href="https://leaguehub.ca/support">Get support</a></p>
   </main>
+  <script>
+    const path = /^\/app\/announcements\/([^/]+)\/?$/.exec(window.location.pathname);
+    if (path) {
+      const link = document.getElementById('open-league-hub');
+      link.href = 'https://leaguehub.ca/app/announcements/' + path[1];
+      link.hidden = false;
+    }
+  </script>
 </body>
 </html>
 HTML
