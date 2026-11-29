@@ -300,6 +300,74 @@ test("admin cannot replace organization owner and bootstrap a platform owner", a
   })));
 });
 
+test("organization creation is reserved for active platform owners", async () => {
+  await seedFirestore([
+    ["users/platform", user({ id: "platform", role: "platformOwner" })],
+    ["users/inactive", user({ id: "inactive", role: "platformOwner", isActive: false })],
+    ["users/admin", user({ id: "admin", role: "superAdmin" })],
+    ["users/manager", user({ id: "manager", role: "managerAdmin" })],
+    ["users/staff", user({ id: "staff" })],
+  ]);
+  for (const uid of ["new-user", "inactive", "admin", "manager", "staff", "platform"]) {
+    const db = testEnv.authenticatedContext(uid).firestore();
+    const id = `organization-${uid}`;
+    const create = setDoc(doc(db, `organizations/${id}`), { id, ownerId: uid, name: "League" });
+    if (uid === "platform") {
+      await assertSucceeds(create);
+    } else {
+      await assertFails(create);
+    }
+  }
+});
+
+test("portal organizations and integration configuration are server-provisioned", async () => {
+  await seedFirestore([
+    ["users/platform", user({ id: "platform", role: "platformOwner" })],
+  ]);
+  const db = testEnv.authenticatedContext("platform").firestore();
+  await assertFails(setDoc(doc(db, "organizations/silent-ice-hsl"), {
+    id: "silent-ice-hsl", ownerId: "platform", name: "League",
+  }));
+  await assertFails(setDoc(doc(db, "organizations/unreserved"), {
+    id: "unreserved", ownerId: "platform", portalBrand: "hsl", name: "League",
+  }));
+  await assertFails(setDoc(doc(db, "organizations/unreserved"), {
+    id: "unreserved", ownerId: "platform", refBuddyScheduleIntegration: {}, name: "League",
+  }));
+});
+
+test("a server-created organization does not grant a client the platform owner role", async () => {
+  await seedFirestore([
+    ["organizations/org-1", { id: "org-1", ownerId: "incoming-owner", name: "League" }],
+  ]);
+  const db = testEnv.authenticatedContext("incoming-owner", { email: "incoming@example.com" }).firestore();
+  await assertFails(setDoc(doc(db, "users/incoming-owner"), user({
+    id: "incoming-owner",
+    role: "platformOwner",
+    email: "incoming@example.com",
+  })));
+  await assertFails(getDoc(doc(db, "organizations/org-1")));
+});
+
+test("current and new league members can read only their own schedule", async () => {
+  const organizations = ["legacy-league", "silent-ice-hsl", "silent-ice-fsl"];
+  await seedFirestore(organizations.flatMap((orgId, index) => [
+    [`users/member-${index}`, user({ id: `member-${index}`, orgId })],
+    [`organizations/${orgId}/scheduleEvents/game`, { source: "fixture", isActive: true }],
+  ]));
+  for (const [index, orgId] of organizations.entries()) {
+    const db = testEnv.authenticatedContext(`member-${index}`).firestore();
+    for (const target of organizations) {
+      const read = getDoc(doc(db, `organizations/${target}/scheduleEvents/game`));
+      if (target === orgId) {
+        await assertSucceeds(read);
+      } else {
+        await assertFails(read);
+      }
+    }
+  }
+});
+
 test("manager cannot change the roster of an unassigned team", async () => {
   await seedFirestore([
     ["users/manager", user({
