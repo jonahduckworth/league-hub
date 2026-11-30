@@ -9,6 +9,7 @@ const {
   signInWithCustomToken, signInWithEmailAndPassword,
 } = require("firebase/auth");
 const {portalProfileId} = require("../lib/portalActor");
+const {credentialTimeForPortalSession, isCurrentPortalCredential} = require("../lib/portalMembership");
 
 test("isolated app sessions keep two different portal claims on the same UID after refresh", async () => {
   const host = process.env.FIREBASE_AUTH_EMULATOR_HOST;
@@ -35,17 +36,26 @@ test("isolated app sessions keep two different portal claims on the same UID aft
     const password = "temporary-emulator-pass-123";
     const {user} = await createUserWithEmailAndPassword(legacy, email, password);
     const uid = user.uid;
+    const credentialTimes = new Map();
     for (const [auth, orgId] of [[hsl, "silent-ice-hsl"], [fsl, "silent-ice-fsl"]]) {
       const credentials = await signInWithEmailAndPassword(auth, email, password);
       assert.equal(credentials.user.uid, uid);
+      const {claims} = await getIdTokenResult(credentials.user);
+      const credentialTime = credentialTimeForPortalSession(claims);
+      assert.ok(credentialTime > 0);
+      assert.equal(isCurrentPortalCredential(claims, (await adminAuth.getUser(uid)).tokensValidAfterTime), true);
+      credentialTimes.set(orgId, credentialTime);
       const profileId = portalProfileId(uid, orgId);
-      const token = await adminAuth.createCustomToken(uid, {portalOrgId: orgId, portalProfileId: profileId});
+      const token = await adminAuth.createCustomToken(uid, {
+        portalOrgId: orgId, portalProfileId: profileId, portalCredentialAuthTime: credentialTime,
+      });
       assert.equal((await signInWithCustomToken(auth, token)).user.uid, uid);
     }
     for (const [auth, orgId] of [[hsl, "silent-ice-hsl"], [fsl, "silent-ice-fsl"]]) {
       const {claims} = await getIdTokenResult(auth.currentUser, true);
       assert.equal(claims.portalOrgId, orgId);
       assert.equal(claims.portalProfileId, portalProfileId(uid, orgId));
+      assert.equal(credentialTimeForPortalSession(claims), credentialTimes.get(orgId));
     }
     const {claims} = await getIdTokenResult(legacy.currentUser, true);
     assert.equal(claims.portalOrgId, undefined);

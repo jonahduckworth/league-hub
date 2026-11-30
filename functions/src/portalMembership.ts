@@ -9,13 +9,17 @@ import {
   normalizeInvitationRecipient,
   normalizeInvitationToken,
 } from "./invitationEmailLogic";
-import {isPortalOrgId, portalProfileId, PortalOrgId} from "./portalActor";
+import {accountDeletionLocked, isPortalOrgId, portalProfileId, PortalOrgId} from "./portalActor";
 import {refBuddyPortalOrganizations} from "./schedule/refBuddyPortalScope";
 
 const sharedAccounts = defineBoolean("PORTAL_SHARED_ACCOUNTS_ENABLED", {default: false});
 const runtime = {region: "us-central1" as const};
 const validId = /^[A-Za-z0-9_-]{1,128}$/;
 const portalRoles = ["superAdmin", "managerAdmin", "staff"];
+
+export function portalSharedAccountsEnabled(): boolean {
+  return sharedAccounts.value();
+}
 
 function inputId(value: unknown): string {
   if (typeof value !== "string" || !validId.test(value)) {
@@ -37,11 +41,21 @@ function inactiveAccount(): never {
 }
 
 export function isBoundPortalProfile(
-  uid: string, orgId: string, profile: FirebaseFirestore.DocumentData | undefined,
+  uid: string, orgId: string, profile: FirebaseFirestore.DocumentData | undefined, nowMs = Date.now(),
 ): boolean {
-  return Boolean(profile && profile.isActive === true && profile.orgId === orgId &&
-    isPortalOrgId(orgId) && profile.id === portalProfileId(uid, orgId) &&
-    profile.portalIdentityUid === uid && portalRoles.includes(profile.role));
+  return isLinkedPortalProfile(uid, orgId, profile) && profile.isActive === true &&
+    !accountDeletionLocked(profile, nowMs);
+}
+
+function isLinkedPortalProfile(
+  uid: string, orgId: string, profile: FirebaseFirestore.DocumentData | undefined,
+): profile is FirebaseFirestore.DocumentData {
+  return Boolean(profile && profile.orgId === orgId && isPortalOrgId(orgId) &&
+    profile.id === portalProfileId(uid, orgId) && profile.portalIdentityUid === uid && portalRoles.includes(profile.role));
+}
+
+function validDisplayName(value: unknown): value is string {
+  return typeof value === "string" && value.trim().length > 0 && value.trim().length <= 120;
 }
 
 function exactPortalOrganization(orgId: string, organization: FirebaseFirestore.DocumentData | undefined): boolean {
@@ -61,9 +75,10 @@ function inviteScopes(value: unknown): string[] {
 }
 
 function inviteRoleAllowed(
-  inviter: FirebaseFirestore.DocumentData | undefined, orgId: string, invite: FirebaseFirestore.DocumentData,
+  inviter: FirebaseFirestore.DocumentData | undefined, orgId: string, invite: FirebaseFirestore.DocumentData, now: Date,
 ): boolean {
-  if (!inviter || inviter.isActive !== true || !portalRoles.includes(invite.role)) return false;
+  if (!inviter || inviter.isActive !== true || accountDeletionLocked(inviter, now.getTime()) ||
+      !portalRoles.includes(invite.role)) return false;
   if (inviter.role === "platformOwner") return true;
   if (inviter.orgId !== orgId) return false;
   if (inviter.role === "superAdmin") return invite.role !== "superAdmin";
@@ -76,7 +91,7 @@ function inviteRoleAllowed(
 }
 
 async function currentIdentity(request: CallableRequest): Promise<UserRecord> {
-  if (!sharedAccounts.value()) {
+  if (!portalSharedAccountsEnabled()) {
     throw new HttpsError("failed-precondition", "Shared portal accounts are not enabled.");
   }
   const uid = request.auth?.uid;
@@ -94,6 +109,10 @@ async function currentIdentity(request: CallableRequest): Promise<UserRecord> {
 
 export function portalAccountOperation(uid: string): FirebaseFirestore.DocumentReference {
   return db.collection("_portalAccountOperations").doc(uid);
+}
+
+export function accountDeletionPending(operation: FirebaseFirestore.DocumentSnapshot, now: Date): boolean {
+  return dateMs(operation.get("lockUntil")) > now.getTime();
 }
 
 export function credentialTimeForPortalSession(token: NonNullable<CallableRequest["auth"]>["token"]): number {
@@ -124,6 +143,14 @@ async function scopedToken(
   })};
 }
 
+export const ensurePortalAccountSignup = onCall(runtime, (request) => {
+  if (!portalSharedAccountsEnabled()) {
+    throw new HttpsError("failed-precondition", "Shared portal accounts are not enabled.");
+  }
+  if (!isPortalOrgId(inputId(request.data?.orgId))) return denyPortal();
+  return {};
+});
+
 export const openPortalSession = onCall(runtime, async (request) => {
   const identity = await currentIdentity(request);
   const orgId = inputId(request.data?.orgId);
@@ -133,7 +160,7 @@ export const openPortalSession = onCall(runtime, async (request) => {
     db.collection("users").doc(portalProfileId(identity.uid, orgId)),
     portalAccountOperation(identity.uid),
   );
-  if (operation.get("deleting") === true) return inactiveAccount();
+  if (accountDeletionPending(operation, new Date())) return inactiveAccount();
   if (!exactPortalOrganization(orgId, org.data()) ||
       !isBoundPortalProfile(identity.uid, orgId, member.data())) return denyPortal();
   return scopedToken(identity.uid, orgId, request);
@@ -164,7 +191,7 @@ export async function acceptMembership(input: InviteAcceptance): Promise<void> {
     );
     const data = invite.data();
     const lookupData = lookup.data();
-    if (operation.get("deleting") === true) return inactiveAccount();
+    if (accountDeletionPending(operation, now)) return inactiveAccount();
     if (!org.exists || org.get("id") !== orgId ||
         (branded && !exactPortalOrganization(orgId, org.data())) ||
         !data || !lookupData || data.orgId !== orgId || data.token !== token ||
@@ -176,8 +203,9 @@ export async function acceptMembership(input: InviteAcceptance): Promise<void> {
     }
 
     const existing = (await transaction.get(profileRef)).data();
-    const sameActiveProfile = branded ? isBoundPortalProfile(uid, orgId, existing) :
-      existing?.id === uid && existing.orgId === orgId && existing.isActive === true;
+    const sameActiveProfile = branded ? isBoundPortalProfile(uid, orgId, existing, now.getTime()) :
+      existing?.id === uid && existing.orgId === orgId && existing.isActive === true &&
+      !accountDeletionLocked(existing, now.getTime());
     if (data.status === "accepted" && lookupData.status === "accepted" &&
         data.acceptedByUid === uid && data.acceptedProfileId === profileRef.id &&
         sameActiveProfile) return;
@@ -189,7 +217,7 @@ export async function acceptMembership(input: InviteAcceptance): Promise<void> {
 
     const inviterId = inputId(data.invitedBy);
     const inviter = await transaction.get(db.collection("users").doc(inviterId));
-    if (!inviteRoleAllowed(inviter.data(), orgId, data)) return denyInvitation();
+    if (!inviteRoleAllowed(inviter.data(), orgId, data, now)) return denyInvitation();
 
     if (!sameActiveProfile) {
       const primary = branded ? (await transaction.get(primaryRef)).data() : existing;
@@ -198,10 +226,18 @@ export async function acceptMembership(input: InviteAcceptance): Promise<void> {
       if (branded && primary?.orgId === orgId) {
         throw new HttpsError("failed-precondition", "This league already uses your original profile.");
       }
-      const name = [primary?.displayName, displayName, data.displayName]
-        .find((value) => typeof value === "string" && value.trim().length > 0);
-      if (typeof name !== "string" || name.trim().length > 120) {
-        throw new HttpsError("invalid-argument", "Enter a name with at most 120 characters.");
+      let name = [primary?.displayName, displayName, data.displayName].find(validDisplayName);
+      if (!name) {
+        const siblingIds = Object.keys(refBuddyPortalOrganizations)
+          .filter((id): id is PortalOrgId => id !== orgId && isPortalOrgId(id));
+        const siblings = await transaction.getAll(...siblingIds.map((id) => db.collection("users").doc(portalProfileId(uid, id))));
+        name = siblings.map((sibling, index) => {
+          const profile = sibling.data();
+          return isLinkedPortalProfile(uid, siblingIds[index], profile) ? profile.displayName : undefined;
+        }).find(validDisplayName);
+      }
+      if (!name) {
+        throw new HttpsError("invalid-argument", "Enter a name with at most 120 characters.", {reason: "display-name-required"});
       }
       transaction.create(profileRef, {
         id: profileRef.id,

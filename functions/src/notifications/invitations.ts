@@ -13,6 +13,7 @@ import {
   normalizeInvitationRecipient,
   normalizeInvitationToken,
 } from "../invitationEmailLogic";
+import {portalSharedAccountsEnabled} from "../portalMembership";
 
 const RESEND_API_KEY = defineSecret("RESEND_API_KEY");
 const invitationSender = "League Hub <no-reply@leaguehub.ca>";
@@ -288,6 +289,7 @@ export const onInvitationEmailCreated = onFirestoreCreated(
       "your organization";
     const message = buildInvitationEmail({
       orgId: event.params.orgId,
+      sharedAccountsEnabled: portalSharedAccountsEnabled(),
       recipientName: stringValue(invitation.displayName) || null,
       organizationName,
       role: stringValue(invitation.role),

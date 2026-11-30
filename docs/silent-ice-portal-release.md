@@ -29,9 +29,11 @@ The two branded organizations, corresponding league records, mobile Firebase reg
 
 Each person has one Firebase Auth identity. The installed JPHL app continues to read the original profile. HSL/FSL sign in with the same email and password, then open a session bound to the role and teams assigned in that league. A league invite adds the scoped profile. It does not transfer a user's existing JPHL profile. Signing in on a second app or web origin may still be required.
 
-The invite recipient can sign in and redeem the code at the branded portal. To attach a JPHL invite to an account whose first league was HSL or FSL, use the central portal invitation form. It creates the legacy profile for the same Firebase UID so the installed JPHL app can find it.
+The invite recipient can sign in and redeem the code at the branded portal. Once shared accounts are enabled, JPHL invitation emails include a central portal link for users with an existing account. That form creates the legacy profile for the same Firebase UID so the installed JPHL app can find it. First-time JPHL users continue to create their account in the installed app.
 
 The shared-account callables require `PORTAL_SHARED_ACCOUNTS_ENABLED`, which defaults to false. Before activation, deploy and verify the matching rules, account deletion, and tenant-aware callable authorization. Verify that the function runtime can mint Firebase custom tokens for the existing project, that both HSL/FSL portal org records match their brands, and that there are no conflicting branded legacy profiles. Activate only for the approved pilot once the web clients and signed test apps are ready. Exercise different roles in each league, concurrent app sessions, and league-specific push delivery. To suspend a league membership, disable its scoped profile so existing tokens lose access to that league. Access to the other leagues is evaluated separately.
+
+Account deletion removes the shared login and its league profiles. The release adds a Firestore TTL policy to clear expired private deletion records. Verify the policy is active and use a dedicated test identity to check deletion across multiple leagues.
 
 ## Hosting operation
 

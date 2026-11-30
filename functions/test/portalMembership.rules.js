@@ -5,7 +5,7 @@ if (!process.env.FIRESTORE_EMULATOR_HOST) throw new Error("The Firestore emulato
 process.env.GCLOUD_PROJECT = "demo-league-hub-membership-rules";
 process.env.FIREBASE_CONFIG = JSON.stringify({projectId: process.env.GCLOUD_PROJECT});
 const {db} = require("../lib/helpers");
-const {acceptMembership, openPortalSession, portalAccountOperation} = require("../lib/portalMembership");
+const {acceptMembership, ensurePortalAccountSignup, openPortalSession, portalAccountOperation} = require("../lib/portalMembership");
 const {portalProfileId} = require("../lib/portalActor");
 
 const canonicalUid = "shared-league-staff";
@@ -70,9 +70,14 @@ test("one authenticated identity accepts league-specific roles and keeps the JPH
   const portalFirst = await createInvitation(hsl, "portal-first-invite", "1".repeat(32), "staff", secondEmail);
   await acceptMembership({...portalFirst, uid: invitedUid});
   assert.equal((await db.doc(`users/${invitedUid}`).get()).exists, false);
+  const nextPortal = await createInvitation(fsl, "second-portal-invite", "2".repeat(32), "staff", secondEmail);
+  await acceptMembership({...nextPortal, uid: invitedUid, displayName: undefined});
+  assert.equal((await db.doc(`users/${portalProfileId(invitedUid, fsl)}`).get()).get("displayName"), "Shared staff");
   const existing = await createInvitation(jphl, "original-league-invite", "c".repeat(32), "staff", secondEmail);
-  await acceptMembership({...existing, uid: invitedUid});
-  assert.deepEqual((await db.doc(`users/${invitedUid}`).get()).get("orgId"), jphl);
+  await acceptMembership({...existing, uid: invitedUid, displayName: undefined});
+  const newlyJoinedLegacy = await db.doc(`users/${invitedUid}`).get();
+  assert.equal(newlyJoinedLegacy.get("orgId"), jphl);
+  assert.equal(newlyJoinedLegacy.get("displayName"), "Shared staff");
 
   const expired = await createInvitation(hsl, "expired-invite", "d".repeat(32), "staff", {
     expiresAt: Timestamp.fromMillis(now.getTime() - 1),
@@ -82,10 +87,13 @@ test("one authenticated identity accepts league-specific roles and keeps the JPH
   await assert.rejects(acceptMembership({...wrongEmail, email: "other@example.com"}), {code: "permission-denied"});
   const elevation = await createInvitation(fsl, "forged-platform-role", "f".repeat(32), "platformOwner");
   await assert.rejects(acceptMembership(elevation), {code: "permission-denied"});
-  await portalAccountOperation(canonicalUid).set({deleting: true});
+  await portalAccountOperation(canonicalUid).set({lockUntil: future});
   await assert.rejects(acceptMembership(female), {code: "failed-precondition"});
+  await portalAccountOperation(canonicalUid).set({lockUntil: Timestamp.fromMillis(now.getTime() - 1)});
+  await acceptMembership(female);
 });
 
-test("the portal session callable is disabled unless explicitly enabled", async () => {
+test("portal signup and session callables are disabled unless explicitly enabled", async () => {
+  await assert.rejects(ensurePortalAccountSignup.run({data: {orgId: hsl}}), {code: "failed-precondition"});
   await assert.rejects(openPortalSession.run({data: {orgId: hsl}}), {code: "failed-precondition"});
 });

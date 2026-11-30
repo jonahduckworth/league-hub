@@ -108,6 +108,19 @@ test("gives all HSL and FSL invitees their own web acceptance link without putti
   assert.doesNotMatch(similarlyNamed.html, /hsl\.leaguehub\.ca|fsl\.leaguehub\.ca/);
 });
 
+test("preserves JPHL app onboarding and adds its existing-account link when enabled", () => {
+  const email = buildInvitationEmail({
+    orgId: "jphl",
+    organizationName: "JPHL",
+    role: "staff",
+    token: "aabbccddeeff00112233445566778899",
+    sharedAccountsEnabled: true,
+  });
+  assert.match(email.text, /Open the League Hub app/);
+  assert.match(email.text, /https:\/\/admin\.leaguehub\.ca\/#accept-invite/);
+  assert.match(email.html, /href="https:\/\/admin\.leaguehub\.ca\/#accept-invite"/);
+});
+
 test("suppresses only explicitly opted-out bulk invitation admin alerts", () => {
   assert.equal(shouldNotifyInvitationAdmins(true), false);
   assert.equal(shouldNotifyInvitationAdmins(false), true);

@@ -222,9 +222,43 @@ describe("one account across admin portal scopes", () => {
 
     expect(await screen.findByRole("heading", { name: "Invitation accepted" })).toBeTruthy();
     expect(mocks.createPassword).toHaveBeenCalledExactlyOnceWith(mocks.auth, email, "new-password");
-    expect(mocks.call).toHaveBeenCalledExactlyOnceWith("acceptPortalMembership", {
+    expect(mocks.call).toHaveBeenNthCalledWith(1, "ensurePortalAccountSignup", {orgId});
+    expect(mocks.call).toHaveBeenNthCalledWith(2, "acceptPortalMembership", {
       orgId, invitationId: "invite-1", token: code, displayName: "League Member"
     });
+  });
+
+  it("leaves the email available when shared signup is disabled", async () => {
+    openInvitation();
+    mocks.call.mockRejectedValue(new Error("Shared portal accounts are not enabled."));
+    render(<AdminApp portal={hsl} />);
+    await enterCode();
+    fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "new-password" } });
+    fireEvent.change(screen.getByLabelText("Display name"), { target: { value: "League Member" } });
+    fireEvent.click(screen.getByRole("button", { name: "Accept invitation" }));
+
+    expect((await screen.findByRole("alert")).textContent).toContain("Shared portal accounts are not enabled.");
+    expect(mocks.call).toHaveBeenCalledExactlyOnceWith("ensurePortalAccountSignup", {orgId});
+    expect(mocks.createPassword).not.toHaveBeenCalled();
+  });
+
+  it("lets an existing identity supply a missing profile name and reuse its original account", async () => {
+    openInvitation();
+    mocks.auth.currentUser = account();
+    mocks.call.mockRejectedValueOnce(Object.assign(new Error("Enter a name with at most 120 characters."), {
+      details: {reason: "display-name-required"},
+    }));
+    render(<AdminApp portal={hsl} />);
+    fireEvent.click(await enterCode());
+    fireEvent.change(await screen.findByLabelText("Display name"), { target: { value: "Returning Member" } });
+    fireEvent.click(screen.getByRole("button", { name: "Accept invitation" }));
+
+    expect(await screen.findByRole("heading", { name: "Invitation accepted" })).toBeTruthy();
+    expect(mocks.call).toHaveBeenNthCalledWith(2, "acceptPortalMembership", {
+      orgId, invitationId: "invite-1", token: code, displayName: "Returning Member"
+    });
+    expect(mocks.createPassword).not.toHaveBeenCalled();
   });
 
   it("rejects another league's code before offering credentials or sending a callable request", async () => {

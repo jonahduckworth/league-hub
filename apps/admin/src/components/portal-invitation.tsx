@@ -32,6 +32,7 @@ export function PortalInvitation({ portal, identity, runAuthOperation, onBack }:
   const [invitation, setInvitation] = useState<InviteLookup | null>(null);
   const [credentialMode, setCredentialMode] = useState<CredentialMode>("existing");
   const [displayName, setDisplayName] = useState("");
+  const [requiresDisplayName, setRequiresDisplayName] = useState(false);
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [accepted, setAccepted] = useState(false);
@@ -85,8 +86,12 @@ export function PortalInvitation({ portal, identity, runAuthOperation, onBack }:
       await runAuthOperation(async () => {
         let account = clientAuth.currentUser;
         if (!account) {
-          const signIn = credentialMode === "new" ? createUserWithEmailAndPassword : signInWithEmailAndPassword;
-          account = (await signIn(clientAuth, invitation.email, password)).user;
+          if (fixedOrgId && credentialMode === "new") {
+            await callAdmin("ensurePortalAccountSignup", {orgId: fixedOrgId});
+            account = (await createUserWithEmailAndPassword(clientAuth, invitation.email, password)).user;
+          } else {
+            account = (await signInWithEmailAndPassword(clientAuth, invitation.email, password)).user;
+          }
         }
         if (account.email?.trim().toLowerCase() !== invitation.email) {
           throw new Error("Sign in using the email address on the invitation.");
@@ -112,8 +117,9 @@ export function PortalInvitation({ portal, identity, runAuthOperation, onBack }:
       setInvitation(null);
       setAccepted(true);
     } catch (caught) {
-      const code = (caught as { code?: unknown } | null)?.code;
-      setError(code === "auth/email-already-in-use"
+      const failure = caught as { code?: unknown; details?: { reason?: unknown } } | null;
+      if (failure?.details?.reason === "display-name-required") setRequiresDisplayName(true);
+      setError(failure?.code === "auth/email-already-in-use"
         ? "An account already uses this email address. Choose Sign in to use that account."
         : formatAdminActionError(caught));
     } finally {
@@ -174,10 +180,14 @@ export function PortalInvitation({ portal, identity, runAuthOperation, onBack }:
                   <>
                     {!identity && (
                       <>
-                        <div className="grid grid-cols-2 gap-2" aria-label="Account options" role="group">
-                          <Button variant={credentialMode === "existing" ? "primary" : "secondary"} type="button" disabled={busy} aria-pressed={credentialMode === "existing"} onClick={() => setCredentialMode("existing")}>Sign in</Button>
-                          <Button variant={credentialMode === "new" ? "primary" : "secondary"} type="button" disabled={busy} aria-pressed={credentialMode === "new"} onClick={() => setCredentialMode("new")}>Create account</Button>
-                        </div>
+                        {fixedOrgId ? (
+                          <div className="grid grid-cols-2 gap-2" aria-label="Account options" role="group">
+                            <Button variant={credentialMode === "existing" ? "primary" : "secondary"} type="button" disabled={busy} aria-pressed={credentialMode === "existing"} onClick={() => setCredentialMode("existing")}>Sign in</Button>
+                            <Button variant={credentialMode === "new" ? "primary" : "secondary"} type="button" disabled={busy} aria-pressed={credentialMode === "new"} onClick={() => setCredentialMode("new")}>Create account</Button>
+                          </div>
+                        ) : (
+                          <p className="text-sm leading-6 text-muted">Sign in with your existing League Hub account. For your first league, use Accept Invitation in the League Hub app.</p>
+                        )}
                         <Field label="Email address">
                           <Input type="email" autoComplete="username" readOnly value={invitation.email} />
                         </Field>
@@ -186,7 +196,7 @@ export function PortalInvitation({ portal, identity, runAuthOperation, onBack }:
                         </Field>
                       </>
                     )}
-                    {(!identity || !identity.displayName) && credentialMode === "new" && (
+                    {(requiresDisplayName || ((!identity || !identity.displayName) && credentialMode === "new")) && (
                       <Field label="Display name">
                         <Input value={displayName} onChange={(event) => setDisplayName(event.target.value)} maxLength={120} required disabled={busy} />
                       </Field>

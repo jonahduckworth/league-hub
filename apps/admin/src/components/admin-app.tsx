@@ -427,7 +427,7 @@ export function AdminApp({ portal = portalConfig }: { portal?: PortalConfig } = 
         authError={authError}
         onClearAuthError={() => setAuthError(null)}
         onSignedIn={fixedOrgId ? undefined : loadSignedInUser}
-        onAcceptInvitation={demoMode ? undefined : openInvitation}
+        onAcceptInvitation={demoMode || !fixedOrgId ? undefined : openInvitation}
         runAuthOperation={runAuthOperation}
       />
     );
