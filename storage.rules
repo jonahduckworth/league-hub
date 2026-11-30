@@ -5,23 +5,46 @@ service firebase.storage {
       return request.auth != null;
     }
 
+    function usesLegacyIdentity() {
+      return signedIn()
+        && !('portalOrgId' in request.auth.token)
+        && !('portalProfileId' in request.auth.token);
+    }
+
+    function effectiveUserId() {
+      let token = request.auth.token;
+      return token.get('portalProfileId', 'portalOrgId' in token ? '' : request.auth.uid);
+    }
+
     function userDoc() {
-      return firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data;
+      return firestore.get(/databases/(default)/documents/users/$(effectiveUserId())).data;
+    }
+
+    function verifiedActiveProfile(profile) {
+      let token = request.auth.token;
+      let orgId = token.get('portalOrgId', null);
+      let profileId = token.get('portalProfileId', null);
+      return profile != null && profile.isActive == true
+        && (
+          !('portalOrgId' in token) && !('portalProfileId' in token)
+          ? !('portalIdentityUid' in profile)
+          : orgId in ['silent-ice-hsl', 'silent-ice-fsl']
+            && profileId is string
+            && profileId.matches('^portal-[0-9a-f]{64}$')
+            && profileId != request.auth.uid
+            && profile.id == profileId
+            && profile.orgId == orgId
+            && profile.portalIdentityUid == request.auth.uid
+            && profile.role in ['superAdmin', 'managerAdmin', 'staff']
+        );
     }
 
     function isActive() {
-      return signedIn()
-        && firestore.exists(/databases/(default)/documents/users/$(request.auth.uid))
-        && userDoc().isActive == true;
+      return signedIn() && verifiedActiveProfile(userDoc());
     }
 
     function sameOrg(orgId) {
-      return isPlatformOwner() || (isActive() && userDoc().orgId == orgId);
-    }
-
-    function isPlatformOwner() {
-      return isActive()
-        && userDoc().role == 'platformOwner';
+      return isActive() && (userDoc().role == 'platformOwner' || userDoc().orgId == orgId);
     }
 
     function isManagerAdmin() {
@@ -78,7 +101,7 @@ service firebase.storage {
         && roomExists(orgId, roomId)
         && (
           isSuperAdmin()
-          || (room.type == 'direct' && request.auth.uid in room.participants)
+          || (room.type == 'direct' && effectiveUserId() in room.participants)
           || (
             room.type in ['league', 'event']
             && (hasMultiTeamAudience(room)
@@ -177,7 +200,7 @@ service firebase.storage {
           isSuperAdmin()
           || (
             userDoc().role == 'managerAdmin'
-            && policy.uploadedBy == request.auth.uid
+            && policy.uploadedBy == effectiveUserId()
             && (
               (
                 'teamId' in policy
@@ -205,21 +228,21 @@ service firebase.storage {
     match /orgs/{orgId}/avatars/{fileName} {
       allow read: if sameOrg(orgId);
       allow write: if sameOrg(orgId)
-        && fileName == request.auth.uid + '.jpg'
+        && fileName == effectiveUserId() + '.jpg'
         && isImageUpload(5 * 1024 * 1024);
     }
 
     match /orgs/{orgId}/chat/{roomId}/room-images/{userId}/{fileName} {
       allow read: if canReadRoom(orgId, roomId);
       allow write: if canReadRoom(orgId, roomId)
-        && request.auth.uid == userId
+        && effectiveUserId() == userId
         && isImageUpload(10 * 1024 * 1024);
     }
 
     match /orgs/{orgId}/chat/{roomId}/attachments/{userId}/{fileName} {
       allow read: if canReadRoom(orgId, roomId);
       allow write: if canReadRoom(orgId, roomId)
-        && request.auth.uid == userId
+        && effectiveUserId() == userId
         && request.resource != null
         && request.resource.size <= 25 * 1024 * 1024;
     }
@@ -228,7 +251,7 @@ service firebase.storage {
       allow read: if sameOrg(orgId);
       allow write: if sameOrg(orgId)
         && isManagerAdmin()
-        && request.auth.uid == userId
+        && effectiveUserId() == userId
         && isImageUpload(10 * 1024 * 1024);
     }
 

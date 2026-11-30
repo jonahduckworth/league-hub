@@ -2001,3 +2001,169 @@ test("Structure-managed General room identity is server-owned", async () => {
     { ...legacyRoom, name: "Wrong name – General" },
   ));
 });
+
+const sharedAccountUid = "shared-account";
+const hslOrgId = "silent-ice-hsl";
+const fslOrgId = "silent-ice-fsl";
+const portalId = (uid, orgId) => "portal-" + require("node:crypto").createHash("sha256")
+  .update(uid).update("\0").update(orgId).digest("hex");
+const hslProfileId = portalId(sharedAccountUid, hslOrgId);
+const fslProfileId = portalId(sharedAccountUid, fslOrgId);
+const portalClaims = (orgId, profileId) => ({portalOrgId: orgId, portalProfileId: profileId});
+
+async function seedScopedPortalActors(hslOverrides = {}) {
+  const createdAt = "2026-01-01T00:00:00.000Z";
+  await seedFirestore([
+    ["users/" + sharedAccountUid, user({id: sharedAccountUid, role: "superAdmin"})],
+    ["users/platform-operator", user({id: "platform-operator", orgId: null, role: "platformOwner"})],
+    ["users/" + hslProfileId, user({
+      id: hslProfileId,
+      orgId: hslOrgId,
+      displayName: "HSL Member",
+      portalIdentityUid: sharedAccountUid,
+      ...hslOverrides,
+    })],
+    ["users/" + fslProfileId, user({
+      id: fslProfileId,
+      orgId: fslOrgId,
+      portalIdentityUid: sharedAccountUid,
+      role: "managerAdmin",
+      hubIds: ["fsl-hub"],
+    })],
+    ["users/hsl-recipient", user({id: "hsl-recipient", orgId: hslOrgId})],
+    ["organizations/org-1", {id: "org-1", name: "Legacy", ownerId: "platform-operator", createdAt}],
+    ["organizations/" + hslOrgId, {id: hslOrgId, name: "HSL", ownerId: "platform-operator", createdAt}],
+    ["organizations/" + fslOrgId, {id: fslOrgId, name: "FSL", ownerId: "platform-operator", createdAt}],
+    ["organizations/" + hslOrgId + "/auditLogs/audit", {action: "test"}],
+    ["organizations/" + hslOrgId + "/chatRooms/direct", {
+      orgId: hslOrgId, type: "direct", participants: [hslProfileId, "hsl-recipient"],
+    }],
+    ["organizations/org-1/chatRooms/misplaced", {
+      orgId: hslOrgId, type: "direct", participants: [hslProfileId, "hsl-recipient"],
+    }],
+    ["organizations/" + fslOrgId + "/policies/policy", {
+      id: "policy", orgId: fslOrgId, hubId: "fsl-hub", uploadedBy: fslProfileId,
+    }],
+  ]);
+}
+
+test("one Firebase UID can have three independently authorized profile sessions", async () => {
+  await seedScopedPortalActors();
+  const legacy = testEnv.authenticatedContext(sharedAccountUid).firestore();
+  const hsl = testEnv.authenticatedContext(sharedAccountUid, portalClaims(hslOrgId, hslProfileId)).firestore();
+  const fsl = testEnv.authenticatedContext(sharedAccountUid, portalClaims(fslOrgId, fslProfileId)).firestore();
+  const owner = testEnv.authenticatedContext("platform-operator").firestore();
+
+  await assertSucceeds(getDoc(doc(legacy, "organizations/org-1")));
+  await assertFails(getDoc(doc(legacy, "organizations/" + hslOrgId)));
+  await assertSucceeds(getDoc(doc(owner, "organizations/" + hslOrgId)));
+  await assertSucceeds(getDoc(doc(hsl, "users/" + hslProfileId)));
+  await assertFails(getDoc(doc(hsl, "users/" + sharedAccountUid)));
+  await assertFails(getDoc(doc(hsl, "users/" + fslProfileId)));
+  await assertSucceeds(getDoc(doc(hsl, "organizations/" + hslOrgId)));
+  await assertFails(getDoc(doc(hsl, "organizations/org-1")));
+  await assertFails(getDoc(doc(hsl, "organizations/" + fslOrgId)));
+  await assertFails(getDoc(doc(hsl, "organizations/org-1/chatRooms/misplaced")));
+  await assertFails(getDoc(doc(hsl, "organizations/" + hslOrgId + "/auditLogs/audit")));
+  await assertFails(updateDoc(doc(hsl, "organizations/" + hslOrgId), {name: "Role leak"}));
+  await assertSucceeds(getDoc(doc(fsl, "organizations/" + fslOrgId)));
+  await assertFails(getDoc(doc(fsl, "organizations/" + hslOrgId)));
+  await assertFails(updateDoc(doc(fsl, "organizations/" + fslOrgId), {name: "Manager escalation"}));
+
+  const messagePath = "organizations/" + hslOrgId + "/chatRooms/direct/messages/";
+  const ownMessage = (senderId) => ({
+    chatRoomId: "direct", senderId, senderName: "HSL Member", text: "Hello",
+    previewText: "Hello", createdAt: serverTimestamp(), readBy: [senderId],
+  });
+  await assertSucceeds(setDoc(doc(hsl, messagePath + "member"), ownMessage(hslProfileId)));
+  await assertFails(setDoc(doc(hsl, messagePath + "legacy"), ownMessage(sharedAccountUid)));
+  await assertFails(setDoc(doc(hsl, messagePath + "other"), ownMessage(fslProfileId)));
+});
+
+test("scoped Firestore claims fail closed without falling through to the legacy profile", async () => {
+  await seedScopedPortalActors();
+  for (const claims of [
+    {portalOrgId: hslOrgId},
+    {portalProfileId: hslProfileId},
+    portalClaims("org-1", hslProfileId),
+    portalClaims(hslOrgId, fslProfileId),
+    portalClaims(hslOrgId, sharedAccountUid),
+    portalClaims(hslOrgId, "../legacy"),
+    portalClaims(hslOrgId, portalId("missing", hslOrgId)),
+  ]) {
+    const db = testEnv.authenticatedContext(sharedAccountUid, claims).firestore();
+    await assertFails(getDoc(doc(db, "organizations/org-1")));
+    await assertFails(getDoc(doc(db, "organizations/" + hslOrgId)));
+  }
+  const wrongUid = testEnv.authenticatedContext("wrong-account", portalClaims(hslOrgId, hslProfileId)).firestore();
+  await assertFails(getDoc(doc(wrongUid, "users/" + hslProfileId)));
+  const rawBoundProfile = testEnv.authenticatedContext(hslProfileId).firestore();
+  await assertFails(getDoc(doc(rawBoundProfile, "organizations/" + hslOrgId)));
+  const current = testEnv.authenticatedContext(sharedAccountUid, portalClaims(hslOrgId, hslProfileId)).firestore();
+  for (const override of [{role: "platformOwner"}, {isActive: false}, {portalIdentityUid: "other-account"}]) {
+    await seedScopedPortalActors(override);
+    await assertFails(getDoc(doc(current, "organizations/" + hslOrgId)));
+    await assertFails(getDoc(doc(current, "organizations/org-1")));
+    await assertFails(getDoc(doc(current, "users/" + hslProfileId)));
+  }
+});
+
+test("only server writes can bind or replace portal account identities", async () => {
+  await seedScopedPortalActors({role: "superAdmin"});
+  const hsl = testEnv.authenticatedContext(sharedAccountUid, portalClaims(hslOrgId, hslProfileId)).firestore();
+  const owner = testEnv.authenticatedContext("platform-operator").firestore();
+  await assertSucceeds(updateDoc(doc(hsl, "organizations/" + hslOrgId), {name: "HSL Portal"}));
+  await assertSucceeds(getDoc(doc(hsl, "organizations/" + hslOrgId + "/auditLogs/audit")));
+  await assertSucceeds(updateDoc(doc(hsl, "users/" + hslProfileId), {displayName: "Updated"}));
+  await assertFails(updateDoc(doc(hsl, "users/" + hslProfileId), {portalIdentityUid: "other"}));
+  await assertFails(updateDoc(doc(owner, "users/" + hslProfileId), {portalIdentityUid: "other"}));
+  await assertFails(updateDoc(doc(hsl, "users/" + hslProfileId), {orgId: fslOrgId}));
+  await assertFails(updateDoc(doc(hsl, "users/" + hslProfileId), {role: "platformOwner"}));
+
+  const expiresAt = Timestamp.fromMillis(Date.now() + 60 * 60 * 1000);
+  await seedFirestore([
+    ["organizations/org-1/invitations/jphl", {
+      orgId: "org-1", role: "staff", email: "invitee@example.com",
+      leagueIds: [], hubIds: [], teamIds: [], status: "pending", token: "legacy-token", expiresAt,
+    }],
+    ["organizations/" + hslOrgId + "/invitations/hsl", {
+      orgId: hslOrgId, role: "staff", email: "invitee@example.com",
+      leagueIds: [], hubIds: [], teamIds: [], status: "pending", token: "portal-token", expiresAt,
+    }],
+  ]);
+  const invitee = testEnv.authenticatedContext("invitee", {email: "invitee@example.com"}).firestore();
+  const signup = user({id: "invitee", email: "invitee@example.com"});
+  await assertFails(setDoc(doc(invitee, "users/invitee"), {
+    ...signup, acceptedInvitationId: "jphl", portalIdentityUid: "forged",
+  }));
+  await assertFails(setDoc(doc(invitee, "users/invitee"), {
+    ...signup, acceptedInvitationId: "hsl", orgId: hslOrgId,
+  }));
+  await assertFails(updateDoc(doc(invitee, "organizations/" + hslOrgId + "/invitations/hsl"), {status: "accepted"}));
+  await assertSucceeds(setDoc(doc(invitee, "users/invitee"), {...signup, acceptedInvitationId: "jphl"}));
+});
+
+test("Storage enforces the verified portal profile path and scoped role", async () => {
+  await seedScopedPortalActors();
+  const hsl = testEnv.authenticatedContext(sharedAccountUid, portalClaims(hslOrgId, hslProfileId)).storage();
+  const fsl = testEnv.authenticatedContext(sharedAccountUid, portalClaims(fslOrgId, fslProfileId)).storage();
+  const legacy = testEnv.authenticatedContext(sharedAccountUid).storage();
+  const wrongUid = testEnv.authenticatedContext("wrong-account", portalClaims(hslOrgId, hslProfileId)).storage();
+  const broken = testEnv.authenticatedContext(sharedAccountUid, {portalOrgId: hslOrgId}).storage();
+  const upload = (scope, file, contentType = "image/jpeg") =>
+    uploadBytes(ref(scope, file), new Uint8Array([1, 2, 3]), {contentType});
+
+  await assertSucceeds(upload(legacy, "orgs/org-1/avatars/" + sharedAccountUid + ".jpg"));
+  await assertSucceeds(upload(hsl, "orgs/" + hslOrgId + "/avatars/" + hslProfileId + ".jpg"));
+  await assertFails(upload(hsl, "orgs/" + hslOrgId + "/avatars/" + sharedAccountUid + ".jpg"));
+  await assertFails(upload(hsl, "orgs/org-1/avatars/" + hslProfileId + ".jpg"));
+  await assertFails(upload(wrongUid, "orgs/" + hslOrgId + "/avatars/" + hslProfileId + ".jpg"));
+  await assertFails(upload(broken, "orgs/org-1/avatars/" + sharedAccountUid + ".jpg"));
+  await assertSucceeds(upload(hsl, "orgs/" + hslOrgId + "/chat/direct/attachments/" + hslProfileId + "/file.jpg"));
+  await assertFails(upload(hsl, "orgs/" + hslOrgId + "/chat/direct/attachments/" + sharedAccountUid + "/file.jpg"));
+  await assertSucceeds(upload(fsl, "organizations/" + fslOrgId + "/policies/policy/policy.pdf", "application/pdf"));
+  await assertFails(upload(hsl, "organizations/" + fslOrgId + "/policies/policy/forged.pdf", "application/pdf"));
+
+  await seedScopedPortalActors({isActive: false});
+  await assertFails(upload(hsl, "orgs/" + hslOrgId + "/avatars/" + hslProfileId + ".jpg"));
+});

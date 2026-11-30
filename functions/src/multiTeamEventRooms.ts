@@ -1,6 +1,7 @@
 import * as admin from "firebase-admin";
 import {CallableRequest, HttpsError, onCall} from "firebase-functions/v2/https";
 import {db} from "./helpers";
+import {loadPortalActor} from "./portalActor";
 import {
   MultiTeamTarget,
   belongsToMultiTeamEventRoomAudience,
@@ -102,8 +103,7 @@ function parseAdditionalMemberIds(value: unknown, field: string): string[] {
 }
 
 export const createMultiTeamEventRoom = onCall(runtime, async (request: CallableRequest) => {
-  const userId = request.auth?.uid;
-  if (!userId) throw new HttpsError("unauthenticated", "Sign in is required.");
+  if (!request.auth?.uid) throw new HttpsError("unauthenticated", "Sign in is required.");
   if (request.data == null || typeof request.data !== "object" || Array.isArray(request.data)) {
     throw new HttpsError("invalid-argument", "Room details are required.");
   }
@@ -121,10 +121,9 @@ export const createMultiTeamEventRoom = onCall(runtime, async (request: Callable
   const roomIconName = requiredString(data.roomIconName, "roomIconName", 40);
   const targets = parseTargets(data.teams);
 
-  const actorSnapshot = await db.collection("users").doc(userId).get();
-  const actor = actorSnapshot.data();
-  if (!actorSnapshot.exists || actor?.isActive !== true ||
-      (actor.role !== "platformOwner" && actor.orgId !== orgId)) {
+  const actor = await loadPortalActor(request.auth, orgId);
+  const userId = actor.id as string;
+  if (actor.role !== "platformOwner" && actor.orgId !== orgId) {
     throw new HttpsError("permission-denied", "You cannot create a room for this organization.");
   }
 
@@ -145,7 +144,7 @@ export const createMultiTeamEventRoom = onCall(runtime, async (request: Callable
       );
     }
   }
-  if (!canCreateMultiTeamEventRoom(actor ?? {}, targets)) {
+  if (!canCreateMultiTeamEventRoom(actor, targets)) {
     throw new HttpsError(
       "permission-denied",
       "Select teams that are all directly assigned to you or all within your assigned Hubs.",
@@ -169,7 +168,7 @@ export const createMultiTeamEventRoom = onCall(runtime, async (request: Callable
   const teamIds = targets.map((target) => target.teamId);
   const roomRef = db.collection("organizations").doc(orgId)
     .collection("chatRooms").doc();
-  await roomRef.set({
+  const roomData = {
     orgId,
     name,
     type: "event",
@@ -191,6 +190,14 @@ export const createMultiTeamEventRoom = onCall(runtime, async (request: Callable
     lastMessageBy: null,
     roomIconName,
     roomImageUrl: null,
+  };
+  await db.runTransaction(async (transaction) => {
+    const currentActor = await loadPortalActor(request.auth, orgId, transaction);
+    if ((currentActor.role !== "platformOwner" && currentActor.orgId !== orgId) ||
+        !canCreateMultiTeamEventRoom(currentActor, targets)) {
+      throw new HttpsError("permission-denied", "Your organization access changed.");
+    }
+    transaction.set(roomRef, roomData);
   });
 
   return {roomId: roomRef.id};
@@ -199,8 +206,7 @@ export const createMultiTeamEventRoom = onCall(runtime, async (request: Callable
 export const adminUpdateEventRoomAudience = onCall(
   runtime,
   async (request: CallableRequest) => {
-    const userId = request.auth?.uid;
-    if (!userId) throw new HttpsError("unauthenticated", "Sign in is required.");
+    if (!request.auth?.uid) throw new HttpsError("unauthenticated", "Sign in is required.");
     if (request.data == null || typeof request.data !== "object" ||
         Array.isArray(request.data)) {
       throw new HttpsError("invalid-argument", "Room details are required.");
@@ -220,10 +226,9 @@ export const adminUpdateEventRoomAudience = onCall(
       requiredString(data.expectedAudienceScope, "expectedAudienceScope", 220);
     const targets = parseTargets(data.teams);
 
-    const actorSnapshot = await db.collection("users").doc(userId).get();
-    const actor = actorSnapshot.data();
-    if (!actorSnapshot.exists ||
-        !canEditMultiTeamEventRoomAudience(actor ?? {}, orgId)) {
+    const actor = await loadPortalActor(request.auth, orgId);
+    const userId = actor.id as string;
+    if (!canEditMultiTeamEventRoomAudience(actor, orgId)) {
       throw new HttpsError(
         "permission-denied",
         "Only a Platform Owner or organization Admin can edit Event Room teams.",
@@ -301,6 +306,10 @@ export const adminUpdateEventRoomAudience = onCall(
       .collection("auditLogs").doc();
 
     await db.runTransaction(async (transaction) => {
+      const currentActor = await loadPortalActor(request.auth, orgId, transaction);
+      if (!canEditMultiTeamEventRoomAudience(currentActor, orgId)) {
+        throw new HttpsError("permission-denied", "Your organization access changed.");
+      }
       const roomSnapshot = await transaction.get(roomRef);
       const room = roomSnapshot.data();
       if (!roomSnapshot.exists || room?.orgId !== orgId ||
@@ -367,8 +376,7 @@ export const adminUpdateEventRoomAudience = onCall(
 export const adminUpdateChatRoomAdditionalMembers = onCall(
   runtime,
   async (request: CallableRequest) => {
-    const userId = request.auth?.uid;
-    if (!userId) throw new HttpsError("unauthenticated", "Sign in is required.");
+    if (!request.auth?.uid) throw new HttpsError("unauthenticated", "Sign in is required.");
     if (request.data == null || typeof request.data !== "object" ||
         Array.isArray(request.data)) {
       throw new HttpsError("invalid-argument", "Room member details are required.");
@@ -395,10 +403,9 @@ export const adminUpdateChatRoomAdditionalMembers = onCall(
       "additionalMemberIds",
     );
 
-    const actorSnapshot = await db.collection("users").doc(userId).get();
-    const actor = actorSnapshot.data();
-    if (!actorSnapshot.exists ||
-        !canEditMultiTeamEventRoomAudience(actor ?? {}, orgId)) {
+    const actor = await loadPortalActor(request.auth, orgId);
+    const userId = actor.id as string;
+    if (!canEditMultiTeamEventRoomAudience(actor, orgId)) {
       throw new HttpsError(
         "permission-denied",
         "Only a Platform Owner or organization Admin can edit room-specific access.",
@@ -413,6 +420,10 @@ export const adminUpdateChatRoomAdditionalMembers = onCall(
     const removedIds = expectedIds.filter((id) => !requestedIds.includes(id));
 
     await db.runTransaction(async (transaction) => {
+      const currentActor = await loadPortalActor(request.auth, orgId, transaction);
+      if (!canEditMultiTeamEventRoomAudience(currentActor, orgId)) {
+        throw new HttpsError("permission-denied", "Your organization access changed.");
+      }
       const roomSnapshot = await transaction.get(roomRef);
       const room = roomSnapshot.data();
       const currentIds = existingAdditionalMemberIds(room ?? {});

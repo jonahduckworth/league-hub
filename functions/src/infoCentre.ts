@@ -1,5 +1,6 @@
 import {CallableRequest, HttpsError, onCall} from "firebase-functions/v2/https";
 import {db} from "./helpers";
+import {loadPortalActor} from "./portalActor";
 import {
   InfoActor, InfoRecord, InfoScope, InfoStructure, canManageInfo, canReadInfo,
   canRevealInfo, containsScope, elevated, readableScope, sameOrganization, validateScope,
@@ -22,10 +23,9 @@ function input(request: CallableRequest): Record<string, unknown> {
   if (!request.data || typeof request.data !== "object" || Array.isArray(request.data)) return error("Details are required.");
   return request.data;
 }
-async function actorFor(uid: string, orgId: string): Promise<InfoActor> {
-  const snapshot = await db.collection("users").doc(uid).get();
-  const user = {...snapshot.data(), id: uid} as InfoActor;
-  if (!snapshot.exists || !sameOrganization(user, orgId)) throw new HttpsError("permission-denied", "Info Centre access is unavailable.");
+async function actorFor(request: CallableRequest, orgId: string, transaction?: FirebaseFirestore.Transaction): Promise<InfoActor> {
+  const user = await loadPortalActor(request.auth, orgId, transaction) as InfoActor;
+  if (!sameOrganization(user, orgId)) throw new HttpsError("permission-denied", "Info Centre access is unavailable.");
   return user;
 }
 async function structureFor(orgId: string, transaction?: FirebaseFirestore.Transaction): Promise<InfoStructure> {
@@ -67,7 +67,7 @@ const records = (orgId: string, type: "section" | "entry") => db.collection("org
 export const infoCentreList = onCall(runtime, async (request) => {
   const data = input(request);
   const orgId = id(data.orgId, "organization");
-  const actor = await actorFor(request.auth!.uid, orgId);
+  const actor = await actorFor(request, orgId);
   const structure = await structureFor(orgId);
   const snapshots = await Promise.all([records(orgId, "section").where("status", "in", ["draft", "published"]).limit(1001).get(), records(orgId, "entry").where("status", "in", ["draft", "published"]).limit(1001).get()]);
   if (snapshots.some((snapshot) => snapshot.size > 1000)) throw new HttpsError("resource-exhausted", "Archive old Info Centre resources before adding more.");
@@ -93,7 +93,7 @@ export const infoCentreList = onCall(runtime, async (request) => {
     canReveal: validateScope(item, structure) && canRevealInfo(actor, item, structure),
   });
   // Revalidate identity/assignments after asynchronous reads; never return a stale scope.
-  const current = await actorFor(request.auth!.uid, orgId);
+  const current = await actorFor(request, orgId);
   if (JSON.stringify(current) !== JSON.stringify(actor)) throw new HttpsError("aborted", "Your access changed. Refresh Info Centre.");
   return {structure: scopedStructure(actor, structure), policies, policyOptionsLimited: policySnapshot.size > 1000, sections: sections.map(visible), entries: entries.map(visible)};
 });
@@ -101,7 +101,7 @@ export const infoCentreList = onCall(runtime, async (request) => {
 export const infoCentreUpsert = onCall(runtime, async (request) => {
   const data = input(request);
   const orgId = id(data.orgId, "organization");
-  const initialActor = await actorFor(request.auth!.uid, orgId);
+  const initialActor = await actorFor(request, orgId);
   const structure = await structureFor(orgId);
   const type = data.type === "section" ? "section" : data.type === "entry" ? "entry" : error("Invalid resource type.");
   const itemId = data.id ? id(data.id, "resource") : records(orgId, type).doc().id;
@@ -137,11 +137,10 @@ export const infoCentreUpsert = onCall(runtime, async (request) => {
   const reference = records(orgId, type).doc(itemId);
   const secret = db.collection("organizations").doc(orgId).collection("infoCentreSecrets").doc(itemId);
   return db.runTransaction(async (transaction) => {
-    const [userSnapshot, existing, section] = await Promise.all([
-      transaction.get(db.collection("users").doc(request.auth!.uid)), transaction.get(reference),
+    const [actor, existing, section] = await Promise.all([
+      actorFor(request, orgId, transaction), transaction.get(reference),
       sectionId ? transaction.get(records(orgId, "section").doc(sectionId)) : Promise.resolve(null),
     ]);
-    const actor = {...userSnapshot.data(), id: userSnapshot.id} as InfoActor;
     if (!sameOrganization(actor, orgId) || !canManageInfo(actor, scope) ||
         (existing.exists && !canManageInfo(actor, existing.data() as InfoRecord))) {
       throw new HttpsError("permission-denied", "You can only manage your assigned Info Centre scope.");
@@ -195,15 +194,14 @@ export const infoCentreReveal = onCall(runtime, async (request) => {
   const data = input(request);
   const orgId = id(data.orgId, "organization");
   const itemId = id(data.id, "resource");
-  await actorFor(request.auth!.uid, orgId);
+  await actorFor(request, orgId);
   return db.runTransaction(async (transaction) => {
-    const [userSnapshot, entrySnapshot, secret] = await Promise.all([
-      transaction.get(db.collection("users").doc(request.auth!.uid)),
+    const [actor, entrySnapshot, secret] = await Promise.all([
+      actorFor(request, orgId, transaction),
       transaction.get(records(orgId, "entry").doc(itemId)),
       transaction.get(db.collection("organizations").doc(orgId).collection("infoCentreSecrets").doc(itemId)),
     ]);
     const structure = await structureFor(orgId, transaction);
-    const actor = {...userSnapshot.data(), id: userSnapshot.id} as InfoActor;
     const entry = entrySnapshot.data() as InfoRecord | undefined;
     if (!entry || !validateScope(entry, structure) || !canRevealInfo(actor, entry, structure)) throw new HttpsError("permission-denied", "This password is restricted.");
     const section = await transaction.get(records(orgId, "section").doc(entry.sectionId!));

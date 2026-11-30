@@ -77,7 +77,7 @@ test("builds a complete escaped invitation email with acceptance steps", () => {
   );
 });
 
-test("brands exact HSL and FSL invitations and gives administrators their own sign-in link", () => {
+test("gives all HSL and FSL invitees their own web acceptance link without putting the code in the URL", () => {
   const input = {
     organizationName: "Invited league",
     role: "managerAdmin",
@@ -85,23 +85,22 @@ test("brands exact HSL and FSL invitations and gives administrators their own si
   };
 
   for (const [slug, name] of [["hsl", "HSL Portal"], ["fsl", "FSL Portal"]]) {
-    const origin = `https://${slug}.leaguehub.ca`;
+    const url = `https://${slug}.leaguehub.ca/#accept-invite`;
     const orgId = `silent-ice-${slug}`;
     const email = buildInvitationEmail({...input, orgId});
 
     assert.equal(email.subject, `You're invited to join Invited league on ${name}`);
     assert.ok(email.text.includes(`Your invitation code is: ${input.token}`));
-    const openApp = `Open ${name} if it is installed. Otherwise, open the League Hub app.`;
-    assert.ok(email.text.includes(`1. ${openApp}`));
-    assert.ok(email.html.includes(`<li>${openApp}</li>`));
-    assert.ok(email.text.includes(`After creating your account, sign in to ${name}: ${origin}`));
-    assert.ok(email.html.includes(`href="${origin}"`));
+    assert.ok(email.text.includes(`1. Open the invitation page: ${url}`));
+    assert.ok(email.text.includes("Sign in to your existing League Hub account"));
+    assert.ok(email.text.includes(`accept the invitation in ${name} if you already have it installed`));
+    assert.ok(email.html.includes(`href="${url}"`));
     assert.doesNotMatch(email.html, /href="[^"]*aabbccdd/);
 
     const staff = buildInvitationEmail({...input, orgId, role: "staff"});
     assert.ok(staff.subject.endsWith(name));
-    assert.ok(!staff.text.includes(origin));
-    assert.ok(!staff.html.includes(origin));
+    assert.ok(staff.text.includes(url));
+    assert.ok(staff.html.includes(url));
   }
 
   const similarlyNamed = buildInvitationEmail({...input, orgId: "silent-ice-hsl-copy"});

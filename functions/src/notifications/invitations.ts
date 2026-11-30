@@ -188,10 +188,13 @@ export const onInvitationCreated = onFirestoreCreated(
       }
     }
 
-    // If the invitee already has an account, notify them too.
+    // A matching email can have profiles in multiple leagues. Only send to a
+    // device registered in this invitation’s organization.
     const existingUserSnap = await db
       .collection("users")
       .where("email", "==", inviteeEmail)
+      .where("orgId", "==", orgId)
+      .where("isActive", "==", true)
       .limit(1)
       .get();
 

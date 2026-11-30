@@ -1,4 +1,5 @@
 import { isRefBuddyPortalOrganization } from "./schedule/refBuddyPortalScope";
+import {loadPortalActor} from "./portalActor";
 import { randomBytes } from "crypto";
 import * as admin from "firebase-admin";
 import { logger } from "firebase-functions";
@@ -86,23 +87,15 @@ function requireAuth(request: CallableRequest): string {
   return uid;
 }
 
-async function loadActor(uid: string): Promise<Actor> {
-  const snap = await usersRef().doc(uid).get();
-  if (!snap.exists) {
-    throw new HttpsError("permission-denied", "No League Hub user profile exists for this account.");
-  }
-
-  const data = snap.data() ?? {};
+async function loadActor(request: CallableRequest, orgId: string): Promise<Actor> {
+  const data = await loadPortalActor(request.auth, orgId);
   const role = data.role;
   if (!isUserRole(role) || !isAdminRole(role)) {
     throw new HttpsError("permission-denied", "Only platform owners and admins can use the admin dashboard.");
   }
-  if (data.isActive !== true) {
-    throw new HttpsError("permission-denied", "Inactive users cannot use the admin dashboard.");
-  }
 
   return {
-    id: snap.id,
+    id: data.id as string,
     email: data.email as string | undefined,
     displayName: (data.displayName as string | undefined) ?? "Admin",
     orgId: data.orgId as string | undefined,
@@ -272,9 +265,10 @@ async function withAdmin<T>(
   action: string,
   handler: (actor: Actor, data: RequestRecord, orgId: string) => Promise<T>,
 ): Promise<T> {
-  const actor = await loadActor(requireAuth(request));
+  requireAuth(request);
   const data = dataOf(request);
   const orgId = requestedOrgId(data);
+  const actor = await loadActor(request, orgId);
   assertOrgAccess(actor, orgId);
   const result = await handler(actor, data, orgId);
   await writeAudit(orgId, actor, action, data, result && typeof result === "object" ? result as RequestRecord : {});

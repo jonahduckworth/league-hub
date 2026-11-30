@@ -70,3 +70,4 @@ export {
   onTeamStructureWritten,
 } from "./structureChatRooms";
 export {infoCentreList, infoCentreUpsert, infoCentreReveal} from "./infoCentre";
+export {openPortalSession, acceptPortalMembership} from "./portalMembership";

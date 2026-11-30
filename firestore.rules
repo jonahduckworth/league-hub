@@ -119,24 +119,60 @@ service cloud.firestore {
       return /databases/$(database)/documents/organizations/$(orgId)/leagues/$(leagueId)/hubs/$(hubId)/teams/$(teamId);
     }
 
-    function hasUserDoc() {
-      return signedIn() && exists(userPath(request.auth.uid));
+    function isPortalOrganization(orgId) {
+      return orgId in ['silent-ice-hsl', 'silent-ice-fsl'];
+    }
+
+    function usesLegacyIdentity() {
+      return signedIn()
+        && !('portalOrgId' in request.auth.token)
+        && !('portalProfileId' in request.auth.token);
+    }
+
+    function effectiveUserId() {
+      return request.auth.token.get('portalProfileId', request.auth.uid);
     }
 
     function currentUser() {
-      return get(userPath(request.auth.uid)).data;
+      return get(userPath(effectiveUserId())).data;
+    }
+
+    function verifiedPortalProfile(profile) {
+      let token = request.auth.token;
+      let orgId = token.get('portalOrgId', null);
+      let profileId = token.get('portalProfileId', null);
+      return isPortalOrganization(orgId)
+        && profileId is string
+        && profileId.matches('^portal-[0-9a-f]{64}$')
+        && profileId != request.auth.uid
+        && profile.id == profileId
+        && profile.orgId == orgId
+        && profile.portalIdentityUid == request.auth.uid
+        && profile.role in ['superAdmin', 'managerAdmin', 'staff'];
+    }
+
+    function verifiedActiveProfile(profile) {
+      return profile != null && profile.isActive == true
+        && (usesLegacyIdentity()
+          ? !('portalIdentityUid' in profile)
+          : verifiedPortalProfile(profile));
     }
 
     function isActive() {
-      return hasUserDoc() && currentUser().isActive == true;
+      return signedIn() && verifiedActiveProfile(currentUser());
     }
 
     function currentOrgId() {
       return currentUser().orgId;
     }
 
+    function profileIsInOrg(profile, orgId) {
+      return verifiedActiveProfile(profile)
+        && (profile.role == 'platformOwner' || profile.orgId == orgId);
+    }
+
     function sameOrg(orgId) {
-      return isPlatformOwner() || (isActive() && currentOrgId() == orgId);
+      return signedIn() && profileIsInOrg(currentUser(), orgId);
     }
 
     function isPlatformOwner() {
@@ -147,16 +183,17 @@ service cloud.firestore {
       return isActive() && currentUser().role in ['platformOwner', 'superAdmin'];
     }
 
-    function isManagerAdmin() {
-      return isActive() && currentUser().role in ['platformOwner', 'superAdmin', 'managerAdmin'];
+    // Use only after a sameOrg or active identity check in the same rule.
+    function hasSuperAdminRole() {
+      return currentUser().role in ['platformOwner', 'superAdmin'];
     }
 
     function canManageOrg(orgId) {
-      return sameOrg(orgId) && isSuperAdmin();
+      return sameOrg(orgId) && currentUser().role in ['platformOwner', 'superAdmin'];
     }
 
     function canManageContent(orgId) {
-      return sameOrg(orgId) && isManagerAdmin();
+      return sameOrg(orgId) && currentUser().role in ['platformOwner', 'superAdmin', 'managerAdmin'];
     }
 
     function hasAssignedLeague(leagueId) {
@@ -204,13 +241,13 @@ service cloud.firestore {
     function canManageHub(orgId, hubId) {
       return sameOrg(orgId)
         && (
-          isSuperAdmin()
+          hasSuperAdminRole()
           || (currentUser().role == 'managerAdmin' && hasAssignedHub(hubId))
         );
     }
 
     function canManageScopedTarget(data) {
-      return isSuperAdmin()
+      return hasSuperAdminRole()
         || (
           currentUser().role == 'managerAdmin'
           && (
@@ -249,7 +286,7 @@ service cloud.firestore {
     function canManageRoomTarget(data) {
       return hasMultiTeamAudience(data)
         ? (
-          isSuperAdmin()
+          hasSuperAdminRole()
           || (
             currentUser().role == 'managerAdmin'
             && (
@@ -333,7 +370,7 @@ service cloud.firestore {
           (!('leagueId' in data) || data.leagueId == null)
           && (!('hubId' in data) || data.hubId == null)
           && (!('teamId' in data) || data.teamId == null)
-          && isSuperAdmin()
+          && hasSuperAdminRole()
         )
         || (
           data.leagueId is string
@@ -380,7 +417,7 @@ service cloud.firestore {
     }
 
     function canManageAnnouncementTarget(data) {
-      return isSuperAdmin()
+      return hasSuperAdminRole()
         || (
           currentUser().role == 'managerAdmin'
           && (
@@ -420,7 +457,13 @@ service cloud.firestore {
     }
 
     function isSelf(userId) {
-      return signedIn() && request.auth.uid == userId;
+      return signedIn()
+        && effectiveUserId() == userId
+        && (
+          usesLegacyIdentity()
+          ? (!exists(userPath(userId)) || !('portalIdentityUid' in get(userPath(userId)).data))
+          : isActive()
+        );
     }
 
     function invitationMatchesNewUser(invite) {
@@ -472,10 +515,13 @@ service cloud.firestore {
     }
 
     function isValidInvitedUserCreate(userId) {
-      return isSelf(userId)
+      return usesLegacyIdentity()
+        && request.auth.uid == userId
+        && !request.resource.data.keys().hasAny(['portalIdentityUid'])
         && request.resource.data.id == userId
         && request.resource.data.email == request.auth.token.email
         && request.resource.data.orgId is string
+        && !isPortalOrganization(request.resource.data.orgId)
         && request.resource.data.acceptedInvitationId is string
         && request.resource.data.isActive == true
         && exists(invitePath(
@@ -512,7 +558,7 @@ service cloud.firestore {
           || (
             request.resource.data.blockedUserIds is list
             && request.resource.data.blockedUserIds.size() <= 1000
-            && !(request.auth.uid in request.resource.data.blockedUserIds)
+            && !(effectiveUserId() in request.resource.data.blockedUserIds)
           )
         )
         && (
@@ -546,7 +592,7 @@ service cloud.firestore {
 
     function canReadUser(userData) {
       return isActive()
-        && (isPlatformOwner() || userData.orgId == currentOrgId());
+        && (currentUser().role == 'platformOwner' || userData.orgId == currentOrgId());
     }
 
     function canAdminUpdateUser(userData) {
@@ -568,7 +614,7 @@ service cloud.firestore {
         ])
         && (
           (
-            isPlatformOwner()
+            currentUser().role == 'platformOwner'
             && userData.role != 'platformOwner'
             && request.resource.data.role != 'platformOwner'
           )
@@ -634,7 +680,7 @@ service cloud.firestore {
         && request.resource.data.leagueId == leagueId
         && request.resource.data.hubId == hubId
         && request.resource.data.memberIds is list
-        && (isSuperAdmin() || request.resource.data.memberIds.size() == 0);
+        && (hasSuperAdminRole() || request.resource.data.memberIds.size() == 0);
     }
 
     function validTeamUpdate(orgId, leagueId, hubId, teamId) {
@@ -647,7 +693,7 @@ service cloud.firestore {
         && request.resource.data.hubId == resource.data.hubId
         && (
           !request.resource.data.diff(resource.data).affectedKeys().hasAny(['memberIds'])
-          || isSuperAdmin()
+          || hasSuperAdminRole()
           || (
             currentUser().role == 'managerAdmin'
             && hasAssignedHub(hubId)
@@ -674,7 +720,7 @@ service cloud.firestore {
           'isPinned',
           'updatedAt'
         ])
-        && (isSuperAdmin() || request.resource.data.isPinned == resource.data.isPinned);
+        && (hasSuperAdminRole() || request.resource.data.isPinned == resource.data.isPinned);
     }
 
     function validAnnouncementRead(orgId, announcementId, userId) {
@@ -692,7 +738,7 @@ service cloud.firestore {
     }
 
     function canViewAnnouncementTarget(data) {
-      return isSuperAdmin()
+      return hasSuperAdminRole()
         || (
           data.scope == 'team'
           && data.teamId is string
@@ -742,7 +788,7 @@ service cloud.firestore {
         && data.type == 'direct'
         && data.participants is list
         && data.participants.size() == 2
-        && request.auth.uid in data.participants
+        && effectiveUserId() in data.participants
         && data.participants[0] != data.participants[1]
         && exists(userPath(data.participants[0]))
         && exists(userPath(data.participants[1]))
@@ -799,18 +845,18 @@ service cloud.firestore {
         && 'additionalMemberIds' in room
         && room.additionalMemberIds is list
         && room.additionalMemberIds.size() <= 50
-        && request.auth.uid in room.additionalMemberIds;
+        && effectiveUserId() in room.additionalMemberIds;
     }
 
     function roomIsReadable(room) {
       return sameOrg(room.orgId)
         && (
-          isSuperAdmin()
+          hasSuperAdminRole()
           || (
             isParticipantOnlyGroup(room)
-              ? request.auth.uid in room.participants
+              ? effectiveUserId() in room.participants
               : (
-                (room.type == 'direct' && request.auth.uid in room.participants)
+                (room.type == 'direct' && effectiveUserId() in room.participants)
                 || hasAdditionalRoomAccess(room)
                 || (
                   room.type in ['league', 'event']
@@ -866,10 +912,11 @@ service cloud.firestore {
 
     function canReadRoom(orgId, roomId) {
       let room = get(roomPath(orgId, roomId)).data;
-      return exists(roomPath(orgId, roomId))
+      return (usesLegacyIdentity() || request.auth.token.get('portalOrgId', null) == orgId)
+        && exists(roomPath(orgId, roomId))
         && (
           room.type == 'direct' || isParticipantOnlyGroup(room)
-            ? sameOrg(room.orgId) && request.auth.uid in room.participants
+            ? sameOrg(room.orgId) && effectiveUserId() in room.participants
             : roomIsReadable(room)
         );
     }
@@ -880,19 +927,19 @@ service cloud.firestore {
           room.participants.size() == 2
           && (
             (
-              room.participants[0] == request.auth.uid
+              room.participants[0] == effectiveUserId()
               && exists(userPath(room.participants[1]))
               && (
                 !('blockedUserIds' in get(userPath(room.participants[1])).data)
-                || !(request.auth.uid in get(userPath(room.participants[1])).data.blockedUserIds)
+                || !(effectiveUserId() in get(userPath(room.participants[1])).data.blockedUserIds)
               )
             )
             || (
-              room.participants[1] == request.auth.uid
+              room.participants[1] == effectiveUserId()
               && exists(userPath(room.participants[0]))
               && (
                 !('blockedUserIds' in get(userPath(room.participants[0])).data)
-                || !(request.auth.uid in get(userPath(room.participants[0])).data.blockedUserIds)
+                || !(effectiveUserId() in get(userPath(room.participants[0])).data.blockedUserIds)
               )
             )
           )
@@ -922,7 +969,7 @@ service cloud.firestore {
           'reactions'
         ])
         && request.resource.data.chatRoomId == roomId
-        && request.resource.data.senderId == request.auth.uid
+        && request.resource.data.senderId == effectiveUserId()
         && request.resource.data.senderName == currentUser().displayName
         && currentUser().hasAcceptedCommunityGuidelines == true
         && (
@@ -948,7 +995,7 @@ service cloud.firestore {
         && request.resource.data.createdAt == request.time
         && request.resource.data.readBy is list
         && request.resource.data.readBy.size() == 1
-        && request.resource.data.readBy[0] == request.auth.uid
+        && request.resource.data.readBy[0] == effectiveUserId()
         && (
           !('reactions' in request.resource.data)
           || (
@@ -995,8 +1042,8 @@ service cloud.firestore {
         && after is list
         && after.size() <= 500
         && after.toSet().size() == after.size()
-        && after.removeAll([request.auth.uid])
-          == before.removeAll([request.auth.uid]);
+        && after.removeAll([effectiveUserId()])
+          == before.removeAll([effectiveUserId()]);
     }
 
     function messageReactionOnly() {
@@ -1055,8 +1102,13 @@ service cloud.firestore {
         && canManageContent(request.resource.data.orgId);
       allow update: if (
         canManageContent(resource.data.orgId)
+        && (
+          !isPortalOrganization(resource.data.orgId)
+          || (lookupStatusOnly() && request.resource.data.status in ['pending', 'expired'])
+        )
       ) || (
-        signedIn()
+        usesLegacyIdentity()
+        && !isPortalOrganization(resource.data.orgId)
         && resource.data.status == 'pending'
         && invitationIsUnexpired(resource.data)
         && resource.data.email == request.auth.token.email
@@ -1071,7 +1123,7 @@ service cloud.firestore {
       allow create: if isPlatformOwner()
         && !(orgId in ['silent-ice-hsl', 'silent-ice-fsl'])
         && !request.resource.data.keys().hasAny(['portalBrand', 'refBuddyScheduleIntegration'])
-        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.ownerId == effectiveUserId()
         && request.resource.data.id == orgId;
       allow update: if canManageOrg(orgId) && validOrganizationUpdate(orgId);
       allow delete: if isPlatformOwner();
@@ -1102,10 +1154,12 @@ service cloud.firestore {
       match /chatRooms/{roomId} {
         // Installed clients check a deterministic DM ID before creating it.
         // A missing document has no room data to authorize against.
-        allow get: if exists(roomPath(orgId, roomId))
-          ? roomIsReadable(resource.data)
-          : sameOrg(orgId);
-        allow list: if roomIsReadable(resource.data);
+        allow get: if (usesLegacyIdentity() || request.auth.token.get('portalOrgId', null) == orgId)
+          && (exists(roomPath(orgId, roomId))
+            ? roomIsReadable(resource.data)
+            : sameOrg(orgId));
+        allow list: if (usesLegacyIdentity() || request.auth.token.get('portalOrgId', null) == orgId)
+          && roomIsReadable(resource.data);
         allow create: if validOptionalRoomPurpose(request.resource.data)
           && validOptionalRoomAccessMode(request.resource.data)
           && validAdditionalMembersOnCreate(request.resource.data)
@@ -1170,7 +1224,7 @@ service cloud.firestore {
               messageReadReceiptOnly()
               || messageReactionOnly()
               || (
-                resource.data.senderId == request.auth.uid
+                resource.data.senderId == effectiveUserId()
                 && ownMessageContentUpdateOnly()
               )
               || canManageOrg(orgId)
@@ -1190,8 +1244,8 @@ service cloud.firestore {
       match /messageReports/{reportId} {
         allow create: if sameOrg(orgId)
           && request.resource.data.orgId == orgId
-          && request.resource.data.reporterId == request.auth.uid
-          && request.resource.data.reportedUserId != request.auth.uid
+          && request.resource.data.reporterId == effectiveUserId()
+          && request.resource.data.reportedUserId != effectiveUserId()
           && request.resource.data.roomId is string
           && request.resource.data.messageId is string
           && canReadRoom(orgId, request.resource.data.roomId)
@@ -1234,7 +1288,7 @@ service cloud.firestore {
             'createdAt'
           ]);
         allow get: if sameOrg(orgId)
-          && (resource.data.reporterId == request.auth.uid || isSuperAdmin());
+          && (resource.data.reporterId == effectiveUserId() || isSuperAdmin());
         allow list, update: if canManageOrg(orgId);
         allow delete: if false;
       }
@@ -1243,7 +1297,7 @@ service cloud.firestore {
         allow get, list: if sameOrg(orgId);
         allow create: if canManageContent(orgId)
           && request.resource.data.orgId == orgId
-          && request.resource.data.uploadedBy == request.auth.uid
+          && request.resource.data.uploadedBy == effectiveUserId()
           && validPolicyCategory(request.resource.data)
           && canManagePolicyTarget(request.resource.data)
           && validPolicyTarget(orgId, request.resource.data);
@@ -1252,7 +1306,7 @@ service cloud.firestore {
           && canManagePolicyTarget(resource.data)
           && canManagePolicyTarget(request.resource.data)
           && validPolicyTarget(orgId, request.resource.data)
-          && (canManageOrg(orgId) || resource.data.uploadedBy == request.auth.uid)
+          && (hasSuperAdminRole() || resource.data.uploadedBy == effectiveUserId())
           && (
             request.resource.data.category == resource.data.category
             || validPolicyCategory(request.resource.data)
@@ -1263,7 +1317,7 @@ service cloud.firestore {
       match /announcements/{announcementId} {
         allow get, list: if sameOrg(orgId);
         allow create: if canManageContent(orgId)
-          && request.resource.data.authorId == request.auth.uid
+          && request.resource.data.authorId == effectiveUserId()
           && (isSuperAdmin() || request.resource.data.isPinned == false)
           && validAnnouncementTarget(request.resource.data)
           && announcementTargetExists(orgId, request.resource.data)
@@ -1274,23 +1328,23 @@ service cloud.firestore {
           && announcementTargetExists(orgId, request.resource.data)
           && canManageAnnouncementTarget(request.resource.data)
           && (
-            resource.data.authorId == request.auth.uid
+            resource.data.authorId == effectiveUserId()
             || canManageOrg(orgId)
           );
         allow delete: if canManageOrg(orgId);
 
         match /announcementReads/{userId} {
           allow get: if sameOrg(orgId)
-            && (request.auth.uid == userId || isSuperAdmin());
+            && (effectiveUserId() == userId || isSuperAdmin());
           allow list: if canManageOrg(orgId);
           allow create, update: if sameOrg(orgId)
-            && request.auth.uid == userId
+            && effectiveUserId() == userId
             && validAnnouncementRead(orgId, announcementId, userId)
             && canViewAnnouncementTarget(
               get(/databases/$(database)/documents/organizations/$(orgId)/announcements/$(announcementId)).data
             );
           allow delete: if sameOrg(orgId)
-            && (request.auth.uid == userId || isSuperAdmin());
+            && (effectiveUserId() == userId || isSuperAdmin());
         }
       }
 
@@ -1318,7 +1372,7 @@ service cloud.firestore {
           );
         allow list: if canManageContent(orgId);
         allow create: if canManageContent(orgId)
-          && request.resource.data.invitedBy == request.auth.uid
+          && request.resource.data.invitedBy == effectiveUserId()
           && canCreateInvitationForRole(orgId, request.resource.data.role)
           && validOptionalInvitationExpiry(request.resource.data)
           && validManagerInvitationScope(request.resource.data);
@@ -1330,7 +1384,8 @@ service cloud.firestore {
             && request.resource.data.status in ['pending', 'expired']
           )
           || (
-            signedIn()
+            usesLegacyIdentity()
+            && !isPortalOrganization(orgId)
             && resource.data.status == 'pending'
             && invitationIsUnexpired(resource.data)
             && resource.data.email == request.auth.token.email

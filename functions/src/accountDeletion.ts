@@ -8,6 +8,8 @@ import {
   isMissingAuthUserError,
 } from "./accountDeletionLogic";
 import {db} from "./helpers";
+import {credentialTimeForPortalSession, portalAccountOperation} from "./portalMembership";
+import {isPortalOrgId, portalProfileId} from "./portalActor";
 
 const runtime: CallableOptions = {
   region: "us-central1",
@@ -145,57 +147,83 @@ export const deleteOwnAccount = onCall(runtime, async (request) => {
     throw new HttpsError("unauthenticated", "Sign in before deleting your account.");
   }
   const nowSeconds = Math.floor(Date.now() / 1000);
-  if (!hasRecentAuthentication(request.auth?.token.auth_time, nowSeconds)) {
+  const token = request.auth!.token;
+  const scoped = "portalOrgId" in token || "portalProfileId" in token;
+  const credentialTime = scoped ? credentialTimeForPortalSession(token) : token.auth_time;
+  if (!hasRecentAuthentication(credentialTime, nowSeconds)) {
     throw new HttpsError(
       "failed-precondition",
       "Sign in again before deleting your account.",
     );
   }
 
-  const userRef = db.collection("users").doc(userId);
-  const snapshot = await userRef.get();
-  const profile = snapshot.data();
-  if (!accountDeletionUserMatches(userId, profile)) {
-    throw new HttpsError("failed-precondition", "Your League Hub profile could not be verified.");
-  }
+  const users = db.collection("users");
+  const userRef = users.doc(userId);
+  const operation = portalAccountOperation(userId);
+  const profiles = await db.runTransaction(async (transaction) => {
+    const [primary, linked] = await Promise.all([
+      transaction.get(userRef),
+      transaction.get(users.where("portalIdentityUid", "==", userId).limit(3)),
+    ]);
+    if (linked.size > 2) {
+      throw new HttpsError("failed-precondition", "Your portal memberships could not be verified.");
+    }
+    const records = primary.exists ? [primary, ...linked.docs] : linked.docs;
+    if (records.length === 0) {
+      throw new HttpsError("failed-precondition", "Your League Hub profile could not be verified.");
+    }
 
-  const orgId = typeof profile!.orgId === "string" ? profile!.orgId : null;
-  if (orgId) {
-    const orgSnapshot = await db.collection("organizations").doc(orgId).get();
-    if (accountDeletionBlockedByOwnership(
-      userId,
-      profile!,
-      orgSnapshot.data()?.ownerId,
-    )) {
-      throw new HttpsError(
-        "failed-precondition",
-        "Transfer league ownership before deleting this account.",
-      );
+    const profiles = records.map((record) => {
+      const profile = record.data()!;
+      const orgId = typeof profile.orgId === "string" ? profile.orgId : null;
+      const verified = accountDeletionUserMatches(record.id, profile) &&
+        (record.id === userId || (orgId !== null && isPortalOrgId(orgId) &&
+          profile.portalIdentityUid === userId && portalProfileId(userId, orgId) === record.id));
+      if (!verified) {
+        throw new HttpsError("failed-precondition", "Your League Hub profile could not be verified.");
+      }
+      return {id: record.id, ref: record.ref, profile, orgId};
+    });
+    for (const member of profiles) {
+      const org = member.orgId ? await transaction.get(db.collection("organizations").doc(member.orgId)) : null;
+      if (accountDeletionBlockedByOwnership(userId, member.profile, org?.get("ownerId"))) {
+        throw new HttpsError(
+          "failed-precondition",
+          "Transfer league ownership before deleting this account.",
+        );
+      }
+    }
+
+    // Once deletion begins, invitation redemption cannot add another profile.
+    // The existing profile paths remain available for a safe retry if cleanup fails.
+    transaction.set(operation, {deleting: true}, {merge: true});
+    return profiles;
+  });
+
+  for (const member of profiles) {
+    const avatarPath = accountAvatarPath(member.id, member.profile);
+    if (avatarPath) {
+      try {
+        await admin.storage().bucket().file(avatarPath).delete({ignoreNotFound: true});
+      } catch (error) {
+        // A stale profile photo must not block deletion of the account itself.
+        console.warn("Unable to remove account avatar", {userId, error});
+      }
+    }
+    if (member.orgId) {
+      await removeOrganizationIdentity(member.id, member.orgId);
     }
   }
 
-  const avatarPath = accountAvatarPath(userId, profile!);
-  if (avatarPath) {
-    try {
-      await admin.storage().bucket().file(avatarPath).delete({ignoreNotFound: true});
-    } catch (error) {
-      // A stale profile photo must not block deletion of the account itself.
-      console.warn("Unable to remove account avatar", {userId, error});
-    }
-  }
-
-  if (orgId) {
-    await removeOrganizationIdentity(userId, orgId);
-  }
-  // Delete Auth first so a transient Auth failure leaves the intact profile
-  // available for a safe retry. If the following profile delete fails, the
-  // inaccessible orphaned profile can be removed through administrative
-  // cleanup without leaving an authenticated, partially deleted account.
+  // Remove the one shared credential after all organization cleanup succeeds.
   try {
     await admin.auth().deleteUser(userId);
   } catch (error) {
     if (!isMissingAuthUserError(error)) throw error;
   }
-  await userRef.delete();
+  const batch = db.batch();
+  for (const member of profiles) batch.delete(member.ref);
+  batch.delete(operation);
+  await batch.commit();
   return {ok: true};
 });

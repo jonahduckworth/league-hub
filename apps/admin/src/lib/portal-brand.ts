@@ -43,6 +43,10 @@ export function resolvePortalConfig(brand?: string, orgId?: string): PortalConfi
   return { kind: "invalid", brand: leagueHub };
 }
 
+export function isBrandedPortalOrgId(orgId: string): boolean {
+  return orgId === brands.hsl.orgId || orgId === brands.fsl.orgId;
+}
+
 export const portalConfig = resolvePortalConfig(
   process.env.NEXT_PUBLIC_PORTAL_BRAND,
   process.env.NEXT_PUBLIC_PORTAL_ORG_ID
