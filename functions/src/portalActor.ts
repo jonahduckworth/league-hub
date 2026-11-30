@@ -1,4 +1,5 @@
 import {createHash} from "node:crypto";
+import {Timestamp} from "firebase-admin/firestore";
 import {CallableRequest, HttpsError} from "firebase-functions/v2/https";
 import {db} from "./helpers";
 
@@ -35,6 +36,12 @@ export function portalActorScope(auth: CallableRequest["auth"], requestedOrgId: 
   return {authUid: auth.uid, profileId, portalOrgId: orgId};
 }
 
+export function accountDeletionLocked(profile: FirebaseFirestore.DocumentData, nowMs = Date.now()): boolean {
+  if (!Object.prototype.hasOwnProperty.call(profile, "accountDeletionLockedUntil")) return false;
+  const lock = profile.accountDeletionLockedUntil;
+  return !(lock instanceof Timestamp) || lock.toMillis() > nowMs;
+}
+
 export function portalActorData(
   scope: PortalActorScope,
   snapshot: FirebaseFirestore.DocumentSnapshot,
@@ -44,7 +51,7 @@ export function portalActorData(
     ? data && !Object.prototype.hasOwnProperty.call(data, "portalIdentityUid")
     : data && data.id === scope.profileId && data.portalIdentityUid === scope.authUid &&
       data.orgId === scope.portalOrgId && ["superAdmin", "managerAdmin", "staff"].includes(data.role);
-  if (snapshot.id !== scope.profileId || !validIdentity || data?.isActive !== true) {
+  if (snapshot.id !== scope.profileId || !validIdentity || data?.isActive !== true || accountDeletionLocked(data)) {
     throw new HttpsError("permission-denied", "Your League Hub profile could not be verified.");
   }
   return {...data, id: snapshot.id};

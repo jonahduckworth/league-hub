@@ -156,6 +156,15 @@ test('callables authorize the effective profile on each scoped request', async (
   assert.equal(saved.data().createdBy, fslId);
   assert.ok(saved.data().participants.includes(fslId));
   assert.ok(!saved.data().participants.includes(uid));
-  await adminDb.doc('users/'+fslId).update({isActive:false});
+
+  const {Timestamp} = require('firebase-admin/firestore');
+  const fslProfile = adminDb.doc('users/'+fslId);
+  await fslProfile.update({accountDeletionLockedUntil:Timestamp.fromMillis(Date.now() + 3600000)});
+  await assert.rejects(adminGetOverview.run(request(fslToken,fsl)), {code:'permission-denied'});
+  await fslProfile.update({accountDeletionLockedUntil:'malformed'});
+  await assert.rejects(adminGetOverview.run(request(fslToken,fsl)), {code:'permission-denied'});
+  await fslProfile.update({accountDeletionLockedUntil:Timestamp.fromMillis(Date.now() - 3600000)});
+  await adminGetOverview.run(request(fslToken,fsl));
+  await fslProfile.update({isActive:false});
   await assert.rejects(adminGetOverview.run(request(fslToken,fsl)), {code:'permission-denied'});
 });

@@ -691,6 +691,10 @@ test("policy writes allow organization, hub, and team targets but reject league-
     doc(managerDb, "organizations/org-1/policies/hub"),
     {category: "Waiver"},
   ));
+  await assertSucceeds(updateDoc(
+    doc(managerDb, "organizations/org-1/policies/hub"),
+    {teamId: "team-1"},
+  ));
   await assertFails(updateDoc(
     doc(staffDb, "organizations/org-1/policies/org-wide"),
     {category: "Waiver"},
@@ -2166,4 +2170,71 @@ test("Storage enforces the verified portal profile path and scoped role", async 
 
   await seedScopedPortalActors({isActive: false});
   await assertFails(upload(hsl, "orgs/" + hslOrgId + "/avatars/" + hslProfileId + ".jpg"));
+});
+
+test("future account-deletion leases block scoped and legacy access until they expire", async () => {
+  const lockedUntil = Timestamp.fromMillis(Date.now() + 3600000);
+  const expiredAt = Timestamp.fromMillis(Date.now() - 3600000);
+  await seedScopedPortalActors({role: "superAdmin", accountDeletionLockedUntil: lockedUntil});
+  await seedFirestore([["users/" + sharedAccountUid, user({
+    id: sharedAccountUid, role: "superAdmin", accountDeletionLockedUntil: lockedUntil,
+  })]]);
+
+  const activation = testEnv.authenticatedContext(sharedAccountUid, portalClaims(hslOrgId, hslProfileId));
+  const legacy = testEnv.authenticatedContext(sharedAccountUid);
+  const admin = testEnv.authenticatedContext("platform-operator").firestore();
+  const hslDb = activation.firestore();
+  const legacyDb = legacy.firestore();
+  const uploadAvatar = (context, orgId, id) => uploadBytes(
+    ref(context.storage(), "orgs/" + orgId + "/avatars/" + id + ".jpg"),
+    new Uint8Array([1]), {contentType: "image/jpeg"},
+  );
+
+  await assertSucceeds(getDoc(doc(hslDb, "users/" + hslProfileId)));
+  await assertSucceeds(getDoc(doc(legacyDb, "users/" + sharedAccountUid)));
+  await assertFails(getDoc(doc(hslDb, "organizations/" + hslOrgId)));
+  await assertFails(getDoc(doc(legacyDb, "organizations/org-1")));
+  await assertFails(updateDoc(doc(hslDb, "users/" + hslProfileId), {displayName: "While deletion is locked"}));
+  await assertFails(updateDoc(doc(legacyDb, "users/" + sharedAccountUid), {displayName: "While deletion is locked"}));
+  await assertFails(updateDoc(doc(admin, "users/" + hslProfileId), {accountDeletionLockedUntil: expiredAt}));
+  await assertFails(uploadAvatar(activation, hslOrgId, hslProfileId));
+  await assertFails(uploadAvatar(legacy, "org-1", sharedAccountUid));
+
+  await seedScopedPortalActors({role: "superAdmin", accountDeletionLockedUntil: "malformed"});
+  await assertFails(getDoc(doc(hslDb, "organizations/" + hslOrgId)));
+  await assertFails(uploadAvatar(activation, hslOrgId, hslProfileId));
+
+  await seedScopedPortalActors({role: "superAdmin", accountDeletionLockedUntil: expiredAt});
+  await seedFirestore([["users/" + sharedAccountUid, user({
+    id: sharedAccountUid, role: "superAdmin", accountDeletionLockedUntil: expiredAt,
+  })]]);
+  await assertSucceeds(getDoc(doc(hslDb, "organizations/" + hslOrgId)));
+  await assertSucceeds(getDoc(doc(legacyDb, "organizations/org-1")));
+  await assertSucceeds(uploadAvatar(activation, hslOrgId, hslProfileId));
+  await assertSucceeds(uploadAvatar(legacy, "org-1", sharedAccountUid));
+  await assertSucceeds(updateDoc(doc(hslDb, "users/" + hslProfileId), {displayName: "Recovered"}));
+  await assertFails(updateDoc(doc(legacyDb, "users/" + sharedAccountUid), {accountDeletionLockedUntil: lockedUntil}));
+});
+
+test("direct legacy invite signup respects an existing private deletion lease", async () => {
+  const uid = "deleting-invitee";
+  const email = "deleting-invitee@example.com";
+  const future = Timestamp.fromMillis(Date.now() + 3600000);
+  const past = Timestamp.fromMillis(Date.now() - 3600000);
+  const operationPath = "_portalAccountOperations/" + uid;
+  await seedFirestore([
+    ["organizations/org-1/invitations/jphl", {
+      orgId: "org-1", role: "staff", email,
+      leagueIds: [], hubIds: [], teamIds: [], status: "pending", token: "legacy-token", expiresAt: future,
+    }],
+    [operationPath, {lockUntil: future}],
+  ]);
+
+  const ctx = testEnv.authenticatedContext(uid, {email}).firestore();
+  const profile = user({id: uid, email, acceptedInvitationId: "jphl"});
+  await assertFails(getDoc(doc(ctx, operationPath)));
+  await assertFails(setDoc(doc(ctx, "users/" + uid), profile));
+  await seedFirestore([[operationPath, {lockUntil: past}]]);
+  await assertFails(setDoc(doc(ctx, "users/" + uid), {...profile, accountDeletionLockedUntil: future}));
+  await assertSucceeds(setDoc(doc(ctx, "users/" + uid), profile));
 });

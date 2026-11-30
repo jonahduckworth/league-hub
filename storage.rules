@@ -26,6 +26,13 @@ service firebase.storage {
       let profileId = token.get('portalProfileId', null);
       return profile != null && profile.isActive == true
         && (
+          !('accountDeletionLockedUntil' in profile)
+          || (
+            profile.accountDeletionLockedUntil is timestamp
+            && profile.accountDeletionLockedUntil <= request.time
+          )
+        )
+        && (
           !('portalOrgId' in token) && !('portalProfileId' in token)
           ? !('portalIdentityUid' in profile)
           : orgId in ['silent-ice-hsl', 'silent-ice-fsl']

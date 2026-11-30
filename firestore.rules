@@ -151,11 +151,23 @@ service cloud.firestore {
         && profile.role in ['superAdmin', 'managerAdmin', 'staff'];
     }
 
-    function verifiedActiveProfile(profile) {
+    function accountDeletionUnlocked(profile) {
+      return !('accountDeletionLockedUntil' in profile)
+        || (
+          profile.accountDeletionLockedUntil is timestamp
+          && profile.accountDeletionLockedUntil <= request.time
+        );
+    }
+
+    function verifiedProfileIdentity(profile) {
       return profile != null && profile.isActive == true
         && (usesLegacyIdentity()
           ? !('portalIdentityUid' in profile)
           : verifiedPortalProfile(profile));
+    }
+
+    function verifiedActiveProfile(profile) {
+      return verifiedProfileIdentity(profile) && accountDeletionUnlocked(profile);
     }
 
     function isActive() {
@@ -188,12 +200,16 @@ service cloud.firestore {
       return currentUser().role in ['platformOwner', 'superAdmin'];
     }
 
+    function profileHasOrgRole(profile, orgId, roles) {
+      return profile != null && profile.role in roles && profileIsInOrg(profile, orgId);
+    }
+
     function canManageOrg(orgId) {
-      return sameOrg(orgId) && currentUser().role in ['platformOwner', 'superAdmin'];
+      return signedIn() && profileHasOrgRole(currentUser(), orgId, ['platformOwner', 'superAdmin']);
     }
 
     function canManageContent(orgId) {
-      return sameOrg(orgId) && currentUser().role in ['platformOwner', 'superAdmin', 'managerAdmin'];
+      return signedIn() && profileHasOrgRole(currentUser(), orgId, ['platformOwner', 'superAdmin', 'managerAdmin']);
     }
 
     function hasAssignedLeague(leagueId) {
@@ -462,7 +478,7 @@ service cloud.firestore {
         && (
           usesLegacyIdentity()
           ? (!exists(userPath(userId)) || !('portalIdentityUid' in get(userPath(userId)).data))
-          : isActive()
+          : verifiedProfileIdentity(currentUser())
         );
     }
 
@@ -514,10 +530,15 @@ service cloud.firestore {
         );
     }
 
+    function legacyMembershipCreationUnlocked() {
+      let operation = /databases/$(database)/documents/_portalAccountOperations/$(request.auth.uid);
+      return !exists(operation) || get(operation).data.lockUntil <= request.time;
+    }
+
     function isValidInvitedUserCreate(userId) {
       return usesLegacyIdentity()
         && request.auth.uid == userId
-        && !request.resource.data.keys().hasAny(['portalIdentityUid'])
+        && !request.resource.data.keys().hasAny(['portalIdentityUid', 'accountDeletionLockedUntil'])
         && request.resource.data.id == userId
         && request.resource.data.email == request.auth.token.email
         && request.resource.data.orgId is string
@@ -535,7 +556,8 @@ service cloud.firestore {
         && invitationMatchesNewUser(get(invitePath(
           request.resource.data.orgId,
           request.resource.data.acceptedInvitationId
-        )).data);
+        )).data)
+        && legacyMembershipCreationUnlocked();
     }
 
     function selfUpdateFieldsOnly() {
@@ -1080,6 +1102,7 @@ service cloud.firestore {
       allow update: if (
         isSelf(userId)
         && resource.data.orgId == currentOrgId()
+        && accountDeletionUnlocked(resource.data)
         && selfUpdateFieldsOnly()
         && validSelfSafetySettings()
         && validSelfNotificationPreferences()
@@ -1301,12 +1324,16 @@ service cloud.firestore {
           && validPolicyCategory(request.resource.data)
           && canManagePolicyTarget(request.resource.data)
           && validPolicyTarget(orgId, request.resource.data);
-        allow update: if canManageContent(orgId)
+        allow update: if resource != null
+          && canManageContent(orgId)
+          && (hasSuperAdminRole() || resource.data.uploadedBy == effectiveUserId())
           && validPolicyUpdate(orgId)
           && canManagePolicyTarget(resource.data)
-          && canManagePolicyTarget(request.resource.data)
+          && (
+            !request.resource.data.diff(resource.data).affectedKeys().hasAny(['leagueId', 'hubId', 'teamId'])
+            || canManagePolicyTarget(request.resource.data)
+          )
           && validPolicyTarget(orgId, request.resource.data)
-          && (hasSuperAdminRole() || resource.data.uploadedBy == effectiveUserId())
           && (
             request.resource.data.category == resource.data.category
             || validPolicyCategory(request.resource.data)
