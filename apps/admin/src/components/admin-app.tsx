@@ -46,8 +46,8 @@ import {
   X,
   Users
 } from "lucide-react";
-import { onAuthStateChanged, signInWithEmailAndPassword, signOut, type User as FirebaseUser } from "firebase/auth";
-import { collection, doc, getDoc } from "firebase/firestore";
+import { onAuthStateChanged, onIdTokenChanged, signInWithCustomToken, signInWithEmailAndPassword, signOut, type User as FirebaseUser } from "firebase/auth";
+import { collection, doc, getDoc, getDocFromServer } from "firebase/firestore";
 import { deleteObject, getDownloadURL, ref as storageRef, uploadBytes } from "firebase/storage";
 import { DragEvent, FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -79,6 +79,7 @@ import { buildStructureRelationshipIndex, type StructureRelationshipIndex } from
 import { structureLogoStoragePath, validateStructureLogoFile } from "@/lib/structure-logo";
 import { demoUser } from "@/lib/demo-data";
 import { canEnterLeaguePortal, portalConfig, type PortalConfig } from "@/lib/portal-brand";
+import { createAuthOperationQueue, matchesScopedPortalProfile, portalSessionToken, scopedPortalProfileId, type AuthOperationQueue } from "@/lib/portal-auth";
 import type {
   AdminData,
   Announcement,
@@ -96,7 +97,10 @@ import type {
   UserRole
 } from "@/lib/types";
 import { InfoCentreWorkspace } from "./info-centre";
+import { PortalInvitation } from "./portal-invitation";
 import { Badge, Button, Card, Field, Input, Select, Textarea, type BadgeTone } from "./ui";
+
+const invitationRoute = "accept-invite";
 
 type SectionId = "overview" | "people" | "structure" | "schedule" | "chats" | "announcements" | "policies" | "info";
 
@@ -155,11 +159,15 @@ export function AdminApp({ portal = portalConfig }: { portal?: PortalConfig } = 
   const portalAvailable = portal.kind !== "invalid" && (!fixedOrgId || !demoMode);
   const [currentUser, setCurrentUser] = useState<AppUser | null>(demoMode && !fixedOrgId ? demoUser : null);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [firebaseIdentity, setFirebaseIdentity] = useState<FirebaseUser | null>(null);
+  const [sessionLoading, setSessionLoading] = useState(Boolean(fixedOrgId));
+  const [invitationOpen, setInvitationOpen] = useState(false);
+  const [runAuthOperation] = useState(createAuthOperationQueue);
   const [section, setSection] = useState<SectionId>("overview");
   const [message, setMessage] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
-  const authorizedUser = portalAvailable && currentUser &&
+  const authorizedUser = portalAvailable && !invitationOpen && currentUser &&
     (!fixedOrgId || canEnterLeaguePortal(currentUser, fixedOrgId)) ? currentUser : null;
   const { data, loading, error, selectedOrgId, setSelectedOrgId, reloadStructure, isActiveDataScope } =
     useAdminData(
@@ -173,7 +181,6 @@ export function AdminApp({ portal = portalConfig }: { portal?: PortalConfig } = 
 
   const loadSignedInUser = useCallback(async (firebaseUser: FirebaseUser): Promise<ActionResult<AppUser>> => {
     const result = await fetchAdminProfile(firebaseUser);
-    if (fixedOrgId && auth?.currentUser?.uid !== firebaseUser.uid) return result;
     if (result.ok) {
       setCurrentUser(result.data);
       setAuthError(null);
@@ -182,22 +189,21 @@ export function AdminApp({ portal = portalConfig }: { portal?: PortalConfig } = 
       setAuthError(result.error);
     }
     return result;
-  }, [fixedOrgId]);
+  }, []);
 
   useEffect(() => {
-    if (demoMode || !auth || !db || !portalAvailable) return undefined;
+    if (demoMode || !auth || !db || !portalAvailable || fixedOrgId) return undefined;
     let mounted = true;
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
+      if (!mounted) return;
+      setFirebaseIdentity(firebaseUser);
       if (!firebaseUser) {
-        if (mounted) {
-          setCurrentUser(null);
-          setAuthError(null);
-        }
+        setCurrentUser(null);
+        setAuthError(null);
         return;
       }
-      if (fixedOrgId) setCurrentUser((user) => user?.id === firebaseUser.uid ? user : null);
       const result = await fetchAdminProfile(firebaseUser);
-      if (!mounted || (fixedOrgId && auth?.currentUser?.uid !== firebaseUser.uid)) return;
+      if (!mounted) return;
       if (result.ok) {
         setCurrentUser(result.data);
         setAuthError(null);
@@ -213,8 +219,94 @@ export function AdminApp({ portal = portalConfig }: { portal?: PortalConfig } = 
   }, [fixedOrgId, portalAvailable]);
 
   useEffect(() => {
+    if (!fixedOrgId || !portalAvailable || !auth || !db) return undefined;
+    const clientAuth = auth;
+    const database = db;
+    let active = true;
+    let revision = 0;
+    let publishedIdentity: FirebaseUser | null = null;
+    let exchangedIdentity: FirebaseUser | null = null;
+    const unsubscribe = onIdTokenChanged(clientAuth, (user) => {
+      if (!active) return;
+      const observed = ++revision;
+      setFirebaseIdentity(user);
+      setAuthError(null);
+      const acceptingInvitation = window.location.hash === `#${invitationRoute}`;
+      const identityChanged = user !== publishedIdentity;
+      if (identityChanged || acceptingInvitation) setCurrentUser(null);
+      setSessionLoading(Boolean(user && identityChanged && !acceptingInvitation));
+      if (!user || acceptingInvitation) return;
+
+      // Same UID can represent distinct token sessions. Compare the observed
+      // token event and Firebase User object before accepting async results.
+      const isCurrent = () => active && revision === observed &&
+        clientAuth.currentUser === user && window.location.hash !== `#${invitationRoute}`;
+
+      void runAuthOperation(async () => {
+        if (!isCurrent()) return;
+        const { claims } = await user.getIdTokenResult();
+        if (!isCurrent()) return;
+        const profileId = scopedPortalProfileId(claims, fixedOrgId);
+        if (profileId) {
+          const snapshot = await getDocFromServer(doc(database, "users", profileId));
+          if (!isCurrent()) return;
+          const profile = snapshot.exists() ? { ...snapshot.data(), id: snapshot.id } as AppUser : null;
+          if (!profile || !matchesScopedPortalProfile(profile, user, profileId, fixedOrgId)) {
+            throw new Error("This account does not have active access to this league.");
+          }
+          publishedIdentity = user;
+          setCurrentUser(profile);
+          setSessionLoading(false);
+          return;
+        }
+
+        setCurrentUser(null);
+        setSessionLoading(true);
+        if (exchangedIdentity === user) {
+          throw new Error("The returned session does not match this league.");
+        }
+
+        // Platform operations still use the existing global owner profile.
+        if (claims.portalOrgId === undefined && claims.portalProfileId === undefined) {
+          const legacy = await fetchAdminProfile(user);
+          if (!isCurrent()) return;
+          if (legacy.ok && legacy.data.id === user.uid && legacy.data.isActive && legacy.data.role === "platformOwner") {
+            publishedIdentity = user;
+            setCurrentUser(legacy.data);
+            setSessionLoading(false);
+            return;
+          }
+        }
+
+        const result = await callAdmin<{ customToken?: unknown }>("openPortalSession", { orgId: fixedOrgId });
+        if (!isCurrent()) return;
+        const token = portalSessionToken(result);
+        const credential = await signInWithCustomToken(clientAuth, token);
+        exchangedIdentity = credential.user;
+        if (credential.user.uid !== user.uid && clientAuth.currentUser === credential.user) {
+          await signOut(clientAuth);
+          throw new Error("The returned session does not match this account.");
+        }
+        // The token event resolves the scoped profile after the exchange.
+      }).catch(() => {
+        if (isCurrent()) {
+          publishedIdentity = null;
+          setCurrentUser(null);
+          setSessionLoading(false);
+          setAuthError("This account could not open the league portal. Check your invitation or contact your league.");
+        }
+      });
+    });
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, [fixedOrgId, invitationOpen, portalAvailable, runAuthOperation]);
+
+  useEffect(() => {
     const syncSectionFromUrl = () => {
       const requested = window.location.hash.replace("#", "") as SectionId;
+      setInvitationOpen(window.location.hash === `#${invitationRoute}`);
       setSection(navItems.some((item) => item.id === requested) ? requested : "overview");
     };
 
@@ -273,6 +365,25 @@ export function AdminApp({ portal = portalConfig }: { portal?: PortalConfig } = 
     }
   }, [isActiveDataScope, reloadStructure, selectedOrgId, usesRefBuddySchedule]);
 
+  const openInvitation = () => {
+    window.location.hash = invitationRoute;
+  };
+  const closeInvitation = () => {
+    window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
+    setInvitationOpen(false);
+    if (!fixedOrgId && auth?.currentUser) void loadSignedInUser(auth.currentUser);
+  };
+  const signOutActiveUser = () => {
+    const clientAuth = auth;
+    if (!clientAuth) {
+      setCurrentUser(null);
+      return;
+    }
+    void runAuthOperation(() => signOut(clientAuth)).catch(() => {
+      setAuthError("Sign-out did not finish. Try again.");
+    });
+  };
+
   if (!portalAvailable) {
     return <SystemPanel title="Portal unavailable" description="Contact League Hub support to confirm this portal's configuration." />;
   }
@@ -281,27 +392,47 @@ export function AdminApp({ portal = portalConfig }: { portal?: PortalConfig } = 
     return <ConfigMissing />;
   }
 
+  if (invitationOpen && !demoMode) {
+    return <PortalInvitation portal={portal} identity={firebaseIdentity} runAuthOperation={runAuthOperation} onBack={closeInvitation} />;
+  }
+
+  if (fixedOrgId && sessionLoading) {
+    return (
+      <main className="grid min-h-screen place-items-center bg-shell px-4" aria-busy="true">
+        <p role="status" className="text-sm font-semibold text-muted">Checking access to {brand.name}…</p>
+      </main>
+    );
+  }
+
+  if (fixedOrgId && firebaseIdentity && !authorizedUser) {
+    return (
+      <SystemPanel
+        title={currentUser?.role === "staff" ? "Administrator access required" : "Portal access unavailable"}
+        description={authError ?? (currentUser?.role === "staff"
+          ? "Your league membership is active. This web workspace is available to administrators and managers."
+          : `This account does not have administrator access to ${brand.name}.`)}
+      >
+        <div className="mt-5 flex flex-wrap gap-3">
+          <Button variant="secondary" onClick={signOutActiveUser}>Sign out</Button>
+          <Button onClick={openInvitation}>Accept invitation</Button>
+        </div>
+      </SystemPanel>
+    );
+  }
+
   if (!currentUser) {
     return (
       <LoginPanel
         brand={brand}
         authError={authError}
         onClearAuthError={() => setAuthError(null)}
-        onSignedIn={loadSignedInUser}
+        onSignedIn={fixedOrgId ? undefined : loadSignedInUser}
+        onAcceptInvitation={demoMode || !fixedOrgId ? undefined : openInvitation}
+        runAuthOperation={runAuthOperation}
       />
     );
   }
 
-  if (fixedOrgId && !authorizedUser) {
-    return (
-      <SystemPanel
-        title="Portal access unavailable"
-        description={`This account does not have administrator access to ${brand.name}.`}
-      >
-        <Button variant="secondary" className="mt-5" onClick={() => { if (auth) void signOut(auth); }}>Sign out</Button>
-      </SystemPanel>
-    );
-  }
   if (currentUser.isActive && currentUser.role === "managerAdmin" && currentUser.orgId) {
     const resourceOrgId = fixedOrgId ? selectedOrgId : currentUser.orgId;
     return (
@@ -309,7 +440,7 @@ export function AdminApp({ portal = portalConfig }: { portal?: PortalConfig } = 
         <div className="mx-auto max-w-6xl">
           <div className="mb-6 flex items-center justify-between gap-3">
             <p className="font-bold">{brand.name} · Assigned resources</p>
-            <Button variant="secondary" onClick={() => { if (auth) void signOut(auth); }}>Sign out</Button>
+            <Button variant="secondary" onClick={signOutActiveUser}>Sign out</Button>
           </div>
           {resourceOrgId ? (
             <InfoCentreWorkspace key={currentUser.id} currentUser={currentUser} orgId={resourceOrgId} />
@@ -398,7 +529,7 @@ export function AdminApp({ portal = portalConfig }: { portal?: PortalConfig } = 
             <button
               type="button"
               aria-label="Sign out"
-              onClick={() => auth ? signOut(auth) : setCurrentUser(null)}
+              onClick={signOutActiveUser}
               className="grid size-10 shrink-0 place-items-center rounded-xl text-white/65 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-highlight"
             >
               <LogOut className="size-4" aria-hidden />
@@ -441,7 +572,7 @@ export function AdminApp({ portal = portalConfig }: { portal?: PortalConfig } = 
                 <RefreshCw className="size-4" aria-hidden />
                 <span className="hidden sm:inline">Refresh</span>
               </Button>
-              <Button variant="ghost" className="size-11 px-0 lg:hidden" onClick={() => auth ? signOut(auth) : setCurrentUser(null)} aria-label="Sign out">
+              <Button variant="ghost" className="size-11 px-0 lg:hidden" onClick={signOutActiveUser} aria-label="Sign out">
                 <LogOut className="size-4" aria-hidden />
               </Button>
             </div>
@@ -575,12 +706,16 @@ function LoginPanel({
   brand,
   authError,
   onClearAuthError,
-  onSignedIn
+  onSignedIn,
+  onAcceptInvitation,
+  runAuthOperation
 }: {
   brand: PortalConfig["brand"];
   authError?: string | null;
   onClearAuthError: () => void;
-  onSignedIn: (firebaseUser: FirebaseUser) => Promise<ActionResult<AppUser>>;
+  onSignedIn?: (firebaseUser: FirebaseUser) => Promise<ActionResult<AppUser>>;
+  onAcceptInvitation?: () => void;
+  runAuthOperation: AuthOperationQueue;
 }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -597,10 +732,11 @@ function LoginPanel({
     }
     setSubmitting(true);
     try {
-      const credential = await signInWithEmailAndPassword(auth, email, password);
-      const result = await onSignedIn(credential.user);
-      if (!result.ok) {
-        setError(result.error);
+      const clientAuth = auth;
+      const credential = await runAuthOperation(() => signInWithEmailAndPassword(clientAuth, email.trim(), password));
+      if (onSignedIn) {
+        const result = await onSignedIn(credential.user);
+        if (!result.ok) setError(result.error);
       }
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Sign in failed.");
@@ -694,6 +830,11 @@ function LoginPanel({
                 {submitting ? <><RefreshCw className="size-4 animate-spin" aria-hidden />Signing in...</> : <>Sign in<ChevronRight className="size-4" aria-hidden /></>}
               </Button>
             </div>
+            {onAcceptInvitation && (
+              <Button type="button" variant="ghost" className="mt-3 w-full" disabled={submitting} onClick={onAcceptInvitation}>
+                Accept invitation
+              </Button>
+            )}
             <div className="mt-8 flex items-center gap-2 border-t border-line pt-5 text-xs font-semibold text-muted">
               <ShieldCheck className="size-4 text-teal" aria-hidden /> Protected by Firebase Authentication
             </div>

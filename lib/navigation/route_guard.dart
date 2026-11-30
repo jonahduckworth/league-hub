@@ -33,7 +33,7 @@ String? routeRedirectForAuthState({
   }
   if (isLoggedIn && portal != null && portal.brand.isBranded) {
     if (!portal.allowsUser(user)) {
-      if (location == portalAccessPath || (isOnAcceptInvite && user == null)) {
+      if (location == portalAccessPath || (isOnAuthRoute && user == null)) {
         return null;
       }
       final destination = isOnLogin ? requestedAfterLogin : location;

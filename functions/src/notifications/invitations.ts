@@ -13,6 +13,7 @@ import {
   normalizeInvitationRecipient,
   normalizeInvitationToken,
 } from "../invitationEmailLogic";
+import {portalSharedAccountsEnabled} from "../portalMembership";
 
 const RESEND_API_KEY = defineSecret("RESEND_API_KEY");
 const invitationSender = "League Hub <no-reply@leaguehub.ca>";
@@ -188,10 +189,13 @@ export const onInvitationCreated = onFirestoreCreated(
       }
     }
 
-    // If the invitee already has an account, notify them too.
+    // A matching email can have profiles in multiple leagues. Only send to a
+    // device registered in this invitation’s organization.
     const existingUserSnap = await db
       .collection("users")
       .where("email", "==", inviteeEmail)
+      .where("orgId", "==", orgId)
+      .where("isActive", "==", true)
       .limit(1)
       .get();
 
@@ -285,6 +289,7 @@ export const onInvitationEmailCreated = onFirestoreCreated(
       "your organization";
     const message = buildInvitationEmail({
       orgId: event.params.orgId,
+      sharedAccountsEnabled: portalSharedAccountsEnabled(),
       recipientName: stringValue(invitation.displayName) || null,
       organizationName,
       role: stringValue(invitation.role),

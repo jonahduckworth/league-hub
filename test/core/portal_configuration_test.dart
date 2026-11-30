@@ -87,6 +87,19 @@ void main() {
     });
   }
 
+  test('password-only portal sign-in stays on login until scope exchange', () {
+    expect(
+      routeRedirectForAuthState(
+        isLoggedIn: true,
+        location: '/login',
+        user: null,
+        requestedAfterLogin: '/announcements/example',
+        portal: _hsl,
+      ),
+      isNull,
+    );
+  });
+
   test('an invited user can finish creating a verified portal profile', () {
     expect(
       routeRedirectForAuthState(

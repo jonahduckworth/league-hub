@@ -1,5 +1,5 @@
 {
   "all": true,
   "targets": [],
-  "reason": "Adds a locked IANA timezone dependency for the new schedule adapter and prepares the opt-in portal sync and branding. Requires a coordinated Functions release before merge."
+  "reason": "Coordinates shared-account authorization, invitation redemption, and account deletion with the existing portal rollout and its locked IANA timezone dependency."
 }

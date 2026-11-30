@@ -3,6 +3,7 @@ import {portalEmailBrand} from "./notifications/portalEmailBrand";
 
 export type InvitationEmailInput = {
   orgId?: string;
+  sharedAccountsEnabled?: boolean;
   recipientName?: string | null;
   organizationName: string;
   role: string;
@@ -115,12 +116,22 @@ export function buildInvitationEmail(input: InvitationEmailInput): InvitationEma
     : "This invitation expires seven days after it was created.";
   const brand = portalEmailBrand(input.orgId);
   const productName = brand?.name ?? "League Hub";
-  const openApp = brand
-    ? `Open ${productName} if it is installed. Otherwise, open the League Hub app.`
-    : "Open the League Hub app.";
-  const portalUrl = input.role === "superAdmin" || input.role === "managerAdmin"
-    ? brand?.origin
+  const portalUrl = brand ? `${brand.origin}/#accept-invite` : undefined;
+  const centralInvitationUrl = !brand && input.sharedAccountsEnabled ? "https://admin.leaguehub.ca/#accept-invite" : undefined;
+  const existingAccountText = centralInvitationUrl
+    ? `If you already use League Hub, HSL Portal, or FSL Portal, sign in at ${centralInvitationUrl} and enter the same code.`
     : undefined;
+  const instructions = portalUrl
+    ? [
+      `Open the invitation page: ${portalUrl}`,
+      "Enter the invitation code above.",
+      "Sign in to your existing League Hub account, or create an account if this is your first invitation.",
+    ]
+    : [
+      "Open the League Hub app.",
+      "On the sign-in screen, choose Accept Invitation.",
+      "Enter the invitation code above and create your account.",
+    ];
   const subject = `You're invited to join ${organizationName} on ${productName}`;
   const text = [
     greeting,
@@ -130,10 +141,9 @@ export function buildInvitationEmail(input: InvitationEmailInput): InvitationEma
     `Your invitation code is: ${input.token}`,
     "",
     "To join:",
-    `1. ${openApp}`,
-    "2. On the sign-in screen, choose Accept Invitation.",
-    "3. Enter the invitation code above and create your account.",
-    ...(portalUrl ? ["", `After creating your account, sign in to ${productName}: ${portalUrl}`] : []),
+    ...instructions.map((instruction, index) => `${index + 1}. ${instruction}`),
+    ...(brand ? ["", `You can also accept the invitation in ${productName} if you already have it installed.`] : []),
+    ...(existingAccountText ? ["", existingAccountText] : []),
     "",
     `${expiryText} If you were not expecting it, you can ignore this email.`,
     "",
@@ -146,12 +156,16 @@ export function buildInvitationEmail(input: InvitationEmailInput): InvitationEma
   const safeToken = escapeHtml(input.token);
   const safeExpiry = escapeHtml(expiryText);
   const safeProduct = escapeHtml(productName);
-  const safeOpenApp = escapeHtml(openApp);
   const highlight = brand?.highlight ?? "#64e0dc";
-  const portalLink = portalUrl ?
-    `<p style="margin:20px 0 0;line-height:1.6">After creating your account, <a href="${escapeHtml(portalUrl)}" style="color:${brand?.button}">sign in to ${safeProduct}</a>.</p>` :
-    "";
-  const html = `<!doctype html><html><body style="margin:0;background:#f2f6fa;font-family:Arial,sans-serif;color:#061a33"><main style="max-width:620px;margin:32px auto;background:#fff;border:1px solid #d9e5f1;border-radius:20px;overflow:hidden"><div style="background:#06182c;padding:24px 28px;color:#fff"><p style="margin:0;font-size:13px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:${highlight}">${safeProduct}</p><h1 style="margin:10px 0 0;font-size:25px;line-height:1.25">You're invited</h1></div><div style="padding:28px"><p style="margin:0 0 16px">${safeGreeting}</p><p style="margin:0 0 20px;line-height:1.6">You've been invited to join <strong>${safeOrganization}</strong> as <strong>${safeRole}</strong>.</p><div style="margin:22px 0;padding:18px;border-radius:14px;background:#eafafa;border:1px solid #bcebea"><p style="margin:0 0 8px;font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#087e91">Invitation code</p><p style="margin:0;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:22px;font-weight:800;letter-spacing:.04em;word-break:break-all">${safeToken}</p></div><h2 style="margin:24px 0 10px;font-size:18px">How to join</h2><ol style="margin:0;padding-left:22px;line-height:1.8"><li>${safeOpenApp}</li><li>On the sign-in screen, choose <strong>Accept Invitation</strong>.</li><li>Enter the invitation code above and create your account.</li></ol>${portalLink}<p style="margin:24px 0 0;font-size:13px;line-height:1.5;color:#59708e">${safeExpiry} If you were not expecting it, you can ignore this email.</p></div></main></body></html>`;
+  const steps = portalUrl
+    ? `<li><a href="${escapeHtml(portalUrl)}" style="color:${brand?.button}">Open the invitation page</a>.</li><li>${escapeHtml(instructions[1])}</li><li>${escapeHtml(instructions[2])}</li>`
+    : "<li>Open the League Hub app.</li><li>On the sign-in screen, choose <strong>Accept Invitation</strong>.</li><li>Enter the invitation code above and create your account.</li>";
+  const installedApp = brand
+    ? `<p style="margin:20px 0 0;line-height:1.6">You can also accept the invitation in ${safeProduct} if you already have it installed.</p>`
+    : centralInvitationUrl
+      ? `<p style="margin:20px 0 0;line-height:1.6">If you already use League Hub, HSL Portal, or FSL Portal, <a href="${escapeHtml(centralInvitationUrl)}">sign in to accept the invitation</a> and enter the same code.</p>`
+      : "";
+  const html = `<!doctype html><html><body style="margin:0;background:#f2f6fa;font-family:Arial,sans-serif;color:#061a33"><main style="max-width:620px;margin:32px auto;background:#fff;border:1px solid #d9e5f1;border-radius:20px;overflow:hidden"><div style="background:#06182c;padding:24px 28px;color:#fff"><p style="margin:0;font-size:13px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:${highlight}">${safeProduct}</p><h1 style="margin:10px 0 0;font-size:25px;line-height:1.25">You're invited</h1></div><div style="padding:28px"><p style="margin:0 0 16px">${safeGreeting}</p><p style="margin:0 0 20px;line-height:1.6">You've been invited to join <strong>${safeOrganization}</strong> as <strong>${safeRole}</strong>.</p><div style="margin:22px 0;padding:18px;border-radius:14px;background:#eafafa;border:1px solid #bcebea"><p style="margin:0 0 8px;font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#087e91">Invitation code</p><p style="margin:0;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:22px;font-weight:800;letter-spacing:.04em;word-break:break-all">${safeToken}</p></div><h2 style="margin:24px 0 10px;font-size:18px">How to join</h2><ol style="margin:0;padding-left:22px;line-height:1.8">${steps}</ol>${installedApp}<p style="margin:24px 0 0;font-size:13px;line-height:1.5;color:#59708e">${safeExpiry} If you were not expecting it, you can ignore this email.</p></div></main></body></html>`;
 
   return {subject, text, html};
 }

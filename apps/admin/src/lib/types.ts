@@ -13,6 +13,7 @@ export type AppUser = {
   avatarUrl?: string | null;
   role: UserRole;
   orgId?: string | null;
+  portalIdentityUid?: string;
   hubIds: string[];
   leagueIds: string[];
   teamIds: string[];

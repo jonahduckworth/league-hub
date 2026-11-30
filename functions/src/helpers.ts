@@ -52,6 +52,7 @@ export async function getUserTokens(userIds: string[]): Promise<string[]> {
 
     for (const doc of snap.docs) {
       const data = doc.data();
+      if (data.portalIdentityUid && data.isActive !== true) continue;
       const userTokens = data.fcmTokens as string[] | undefined;
       if (userTokens && userTokens.length > 0) {
         tokens.push(...userTokens);

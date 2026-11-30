@@ -2,6 +2,9 @@ import { httpsCallable } from "firebase/functions";
 import { functions } from "./firebase";
 
 export type CallableName =
+  | "ensurePortalAccountSignup"
+  | "openPortalSession"
+  | "acceptPortalMembership"
   | "infoCentreList"
   | "infoCentreUpsert"
   | "infoCentreReveal"

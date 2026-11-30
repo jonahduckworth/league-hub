@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../core/design_system.dart';
 import '../../core/league_branding.dart';
+import '../../core/portal_configuration.dart';
 import '../../core/utils.dart';
 import '../../models/app_user.dart';
 import '../../providers/auth_provider.dart';
@@ -173,7 +174,9 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
 
         // Update Firebase Auth display name if changed.
         final firebaseUser = FirebaseAuth.instance.currentUser;
-        if (firebaseUser != null && newName != user.displayName) {
+        if (!PortalConfiguration.current.brand.isBranded &&
+            firebaseUser != null &&
+            newName != user.displayName) {
           await firebaseUser.updateDisplayName(newName);
         }
 
@@ -464,18 +467,27 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                           return;
                         }
                         try {
-                          final firebaseUser =
-                              FirebaseAuth.instance.currentUser;
-                          if (firebaseUser != null &&
-                              firebaseUser.email != null) {
-                            final cred = EmailAuthProvider.credential(
-                              email: firebaseUser.email!,
-                              password: currentPasswordController.text,
-                            );
-                            await firebaseUser.reauthenticateWithCredential(
-                              cred,
-                            );
-                            await firebaseUser.updatePassword(newPass);
+                          if (PortalConfiguration.current.brand.isBranded) {
+                            await ref
+                                .read(authServiceProvider)
+                                .changePortalPassword(
+                                  currentPasswordController.text,
+                                  newPass,
+                                );
+                          } else {
+                            final firebaseUser =
+                                FirebaseAuth.instance.currentUser;
+                            if (firebaseUser != null &&
+                                firebaseUser.email != null) {
+                              final cred = EmailAuthProvider.credential(
+                                email: firebaseUser.email!,
+                                password: currentPasswordController.text,
+                              );
+                              await firebaseUser.reauthenticateWithCredential(
+                                cred,
+                              );
+                              await firebaseUser.updatePassword(newPass);
+                            }
                           }
                           if (ctx.mounted) Navigator.pop(ctx);
                           if (mounted) {
