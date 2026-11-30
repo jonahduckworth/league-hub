@@ -104,6 +104,7 @@ void main() async {
             MessagingService(
               router: router,
               enabled: !useFirebaseEmulators,
+              portalOrgId: portal.brand.organizationId,
             ),
           ),
         ],
@@ -148,6 +149,7 @@ class LeagueHubApp extends ConsumerStatefulWidget {
 class _LeagueHubAppState extends ConsumerState<LeagueHubApp>
     with WidgetsBindingObserver {
   String? _notificationsUserId;
+  String? _notificationsIdentityUid;
 
   @override
   void initState() {
@@ -166,10 +168,14 @@ class _LeagueHubAppState extends ConsumerState<LeagueHubApp>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed) return;
     unawaited(ref.read(appBadgeServiceProvider).setBadgeCount(0));
-    final user = ref.read(currentUserProvider).valueOrNull;
-    if (user == null) return;
-    if (PortalConfiguration.current.brand.isBranded &&
-        ref.read(authStateProvider).valueOrNull?.uid != user.id) {
+    final userState = ref.read(currentUserProvider);
+    final branded = PortalConfiguration.current.brand.isBranded;
+    final user = branded ? userState.asData?.value : userState.valueOrNull;
+    if (user == null ||
+        (branded &&
+            (ref.read(authServiceProvider).isPortalScopePending ||
+                ref.read(authServiceProvider).currentUser?.uid !=
+                    user.portalIdentityUid))) {
       return;
     }
     unawaited(
@@ -182,28 +188,41 @@ class _LeagueHubAppState extends ConsumerState<LeagueHubApp>
     // Watch auth state to initialize notifications when a user signs in.
     final portal = PortalConfiguration.current;
     final userAsync = ref.watch(currentUserProvider);
-    final profile = userAsync.valueOrNull;
-    final firebaseUser = portal.brand.isBranded
-        ? ref.watch(authStateProvider).valueOrNull
+    final profile = portal.brand.isBranded
+        ? userAsync.asData?.value
+        : userAsync.valueOrNull;
+    final firebaseUid = portal.brand.isBranded
+        ? ref.watch(authStateProvider).asData?.value?.uid
         : null;
-    final user = !portal.brand.isBranded || profile?.id == firebaseUser?.uid
+    final user = !portal.brand.isBranded ||
+            (firebaseUid != null &&
+                profile?.portalIdentityUid == firebaseUid &&
+                !ref.read(authServiceProvider).isPortalScopePending)
         ? profile
         : null;
 
     if (user != null && _notificationsUserId != user.id) {
       _notificationsUserId = user.id;
-      // Initialize async — don't block the build.
-      unawaited(
-        Future<void>.microtask(
-          () => ref.read(messagingServiceProvider).initialize(user.id),
-        ),
-      );
+      _notificationsIdentityUid = user.portalIdentityUid;
+      unawaited(Future<void>.microtask(() async {
+        if (_notificationsUserId == user.id &&
+            (!portal.brand.isBranded ||
+                (!ref.read(authServiceProvider).isPortalScopePending &&
+                    ref.read(authServiceProvider).currentUser?.uid ==
+                        user.portalIdentityUid))) {
+          await ref.read(messagingServiceProvider).initialize(user.id);
+        }
+      }));
     } else if (user == null && _notificationsUserId != null) {
       final previousUserId = _notificationsUserId!;
+      final previousIdentityUid = _notificationsIdentityUid;
       _notificationsUserId = null;
+      _notificationsIdentityUid = null;
       final messaging = ref.read(messagingServiceProvider);
       messaging.clearActiveUser();
-      if (portal.brand.isBranded && firebaseUser?.uid == previousUserId) {
+      if (portal.brand.isBranded &&
+          firebaseUid == previousIdentityUid &&
+          previousIdentityUid != null) {
         unawaited(messaging.removeToken(previousUserId));
       }
     }

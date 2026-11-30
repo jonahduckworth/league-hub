@@ -6,8 +6,11 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/theme.dart';
 import '../../core/design_system.dart';
 import '../../core/league_branding.dart';
+import '../../core/portal_configuration.dart';
 import '../../core/utils.dart';
+import '../../providers/auth_provider.dart';
 import '../../providers/data_providers.dart';
+import '../../services/auth_service.dart';
 import '../../widgets/app_glass.dart';
 import '../../widgets/app_shell_header.dart';
 import '../../widgets/app_shell_scaffold.dart';
@@ -45,7 +48,7 @@ class PrivacySecurityScreen extends ConsumerWidget {
                 icon: Icons.lock_outlined,
                 title: 'Change Password',
                 subtitle: 'Update your account password',
-                onTap: () => _showChangePasswordDialog(context),
+                onTap: () => _showChangePasswordDialog(context, ref),
               ),
             ],
           ),
@@ -89,7 +92,7 @@ class PrivacySecurityScreen extends ConsumerWidget {
                 subtitle: 'Permanently remove your League Hub account',
                 titleColor: AppColors.danger,
                 iconColor: AppColors.danger,
-                onTap: () => _confirmDeleteAccount(context),
+                onTap: () => _confirmDeleteAccount(context, ref),
               ),
             ],
           ),
@@ -105,7 +108,9 @@ class PrivacySecurityScreen extends ConsumerWidget {
     }
   }
 
-  Future<void> _confirmDeleteAccount(BuildContext context) async {
+  Future<void> _confirmDeleteAccount(
+      BuildContext context, WidgetRef ref) async {
+    final branded = PortalConfiguration.current.brand.isBranded;
     final passwordController = TextEditingController();
     var deleting = false;
     await showDialog<void>(
@@ -118,9 +123,12 @@ class PrivacySecurityScreen extends ConsumerWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'This permanently removes your sign-in and personal profile. '
-                'Messages and organization records may be retained without your active account where needed for league operations.',
+              Text(
+                branded
+                    ? 'This permanently removes your account and access across League Hub, HSL Portal, and FSL Portal. '
+                        'Messages and organization records may be retained without your active account where needed for league operations.'
+                    : 'This permanently removes your sign-in and personal profile. '
+                        'Messages and organization records may be retained without your active account where needed for league operations.',
               ),
               const SizedBox(height: 16),
               TextField(
@@ -154,6 +162,15 @@ class PrivacySecurityScreen extends ConsumerWidget {
                       }
                       setState(() => deleting = true);
                       try {
+                        if (branded) {
+                          await ref
+                              .read(authServiceProvider)
+                              .deletePortalAccount(password);
+                          if (dialogContext.mounted) {
+                            Navigator.pop(dialogContext);
+                          }
+                          return;
+                        }
                         final user = FirebaseAuth.instance.currentUser;
                         final email = user?.email;
                         if (user == null || email == null) {
@@ -173,8 +190,17 @@ class PrivacySecurityScreen extends ConsumerWidget {
                         ).httpsCallable('deleteOwnAccount').call<void>();
                         await FirebaseAuth.instance.signOut();
                         if (dialogContext.mounted) Navigator.pop(dialogContext);
+                      } on PortalSessionException catch (error) {
+                        if (dialogContext.mounted) {
+                          setState(() => deleting = false);
+                        }
+                        if (context.mounted) {
+                          AppUtils.showErrorSnackBar(context, error.message);
+                        }
                       } on FirebaseAuthException catch (error) {
-                        setState(() => deleting = false);
+                        if (dialogContext.mounted) {
+                          setState(() => deleting = false);
+                        }
                         if (context.mounted) {
                           AppUtils.showErrorSnackBar(
                             context,
@@ -186,7 +212,9 @@ class PrivacySecurityScreen extends ConsumerWidget {
                           );
                         }
                       } on FirebaseFunctionsException catch (error) {
-                        setState(() => deleting = false);
+                        if (dialogContext.mounted) {
+                          setState(() => deleting = false);
+                        }
                         if (context.mounted) {
                           AppUtils.showErrorSnackBar(
                             context,
@@ -215,7 +243,7 @@ class PrivacySecurityScreen extends ConsumerWidget {
     passwordController.dispose();
   }
 
-  void _showChangePasswordDialog(BuildContext context) {
+  void _showChangePasswordDialog(BuildContext context, WidgetRef ref) {
     final currentPassCtrl = TextEditingController();
     final newPassCtrl = TextEditingController();
     final confirmPassCtrl = TextEditingController();
@@ -284,14 +312,21 @@ class PrivacySecurityScreen extends ConsumerWidget {
                     return;
                   }
                   try {
-                    final user = FirebaseAuth.instance.currentUser;
-                    if (user != null && user.email != null) {
-                      final cred = EmailAuthProvider.credential(
-                        email: user.email!,
-                        password: currentPassCtrl.text,
-                      );
-                      await user.reauthenticateWithCredential(cred);
-                      await user.updatePassword(newPassCtrl.text);
+                    if (PortalConfiguration.current.brand.isBranded) {
+                      await ref.read(authServiceProvider).changePortalPassword(
+                            currentPassCtrl.text,
+                            newPassCtrl.text,
+                          );
+                    } else {
+                      final user = FirebaseAuth.instance.currentUser;
+                      if (user != null && user.email != null) {
+                        final cred = EmailAuthProvider.credential(
+                          email: user.email!,
+                          password: currentPassCtrl.text,
+                        );
+                        await user.reauthenticateWithCredential(cred);
+                        await user.updatePassword(newPassCtrl.text);
+                      }
                     }
                     if (ctx.mounted) Navigator.pop(ctx);
                     if (context.mounted) {

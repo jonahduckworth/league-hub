@@ -20,6 +20,7 @@ extension AnnouncementDeliveryDetails on AnnouncementDelivery {
 
 class AppUser {
   final String id;
+  final String? portalIdentityUid;
   final String email;
   final String displayName;
   final String? title;
@@ -39,6 +40,7 @@ class AppUser {
 
   AppUser({
     required this.id,
+    this.portalIdentityUid,
     required this.email,
     required this.displayName,
     this.title,
@@ -59,6 +61,7 @@ class AppUser {
 
   factory AppUser.fromJson(Map<String, dynamic> json) => AppUser(
         id: json['id'] as String,
+        portalIdentityUid: json['portalIdentityUid'] as String?,
         email: json['email'] as String,
         displayName: json['displayName'] as String,
         title: _optionalString(json['title']),

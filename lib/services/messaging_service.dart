@@ -47,6 +47,7 @@ class MessagingService {
   final Future<void> Function(Duration) _tokenRegistrationDelay;
   final bool Function() _requiresApnsToken;
   final bool enabled;
+  final String? portalOrgId;
 
   StreamSubscription<String>? _tokenRefreshSubscription;
   String? _activeUserId;
@@ -69,6 +70,7 @@ class MessagingService {
     Future<void> Function(Duration)? tokenRegistrationDelay,
     bool Function()? requiresApnsToken,
     this.enabled = true,
+    this.portalOrgId,
     this.navigatorKey,
     this.router,
   })  : _messaging = messaging ?? FirebaseMessaging.instance,
@@ -382,7 +384,7 @@ class MessagingService {
 
   void _handleForegroundMessage(RemoteMessage message) {
     final notification = message.notification;
-    if (notification == null) return;
+    if (notification == null || !_canHandleNotification(message.data)) return;
 
     // Show a local notification since FCM won't display one while foregrounded.
     _localNotifications.show(
@@ -426,10 +428,14 @@ class MessagingService {
     }
   }
 
+  bool _canHandleNotification(Map<String, dynamic> data) =>
+      portalOrgId == null ||
+      (_activeUserId != null && data['orgId'] == portalOrgId);
+
   /// Routes to the correct screen based on the notification data payload.
   void _navigateFromNotification(Map<String, dynamic> data) {
     final type = data['type'] as String?;
-    if (type == null || router == null) return;
+    if (type == null || router == null || !_canHandleNotification(data)) return;
 
     switch (type) {
       case 'announcement':

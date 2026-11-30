@@ -1,3 +1,4 @@
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,6 +7,7 @@ import '../core/design_system.dart';
 import '../core/portal_configuration.dart';
 import '../core/utils.dart';
 import '../providers/auth_provider.dart';
+import '../services/auth_service.dart';
 import '../widgets/app_glass.dart';
 import '../widgets/auth_flow_widgets.dart';
 import '../widgets/glass_form_widgets.dart';
@@ -42,10 +44,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     setState(() => _isLoading = true);
     try {
       await ref.read(authServiceProvider).signInWithEmail(email, password);
-      ref.invalidate(currentUserProvider);
+      if (mounted) ref.invalidate(currentUserProvider);
       // Router will redirect automatically via auth guard
     } on FirebaseAuthException catch (e) {
       _showError(_authErrorMessage(e.code));
+    } on FirebaseFunctionsException catch (e) {
+      _showError(e.message ?? 'Unable to verify access to this portal.');
+    } on PortalSessionException catch (e) {
+      _showError(e.message);
     } catch (e) {
       _showError('An unexpected error occurred. Please try again.');
     } finally {
@@ -108,8 +114,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   void _showError(String message) {
-    if (!mounted) return;
-    AppUtils.showErrorSnackBar(context, message);
+    if (mounted) AppUtils.showErrorSnackBar(context, message);
   }
 
   @override
