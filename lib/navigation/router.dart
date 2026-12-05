@@ -14,6 +14,8 @@ import 'route_guard.dart';
 import 'route_motion.dart';
 import 'shell_navigation.dart';
 import '../core/constants.dart';
+import '../core/portal_configuration.dart';
+import '../services/auth_service.dart';
 import '../screens/login_screen.dart';
 import '../screens/dashboard_screen.dart';
 import '../screens/contacts_screen.dart';
@@ -23,6 +25,7 @@ import '../screens/chat_list_screen.dart';
 import '../screens/chat_conversation_screen.dart';
 import '../screens/new_chat_screen.dart';
 import '../screens/policy_screen.dart';
+import '../screens/portal_access_screen.dart';
 import '../screens/announcements_screen.dart';
 import '../screens/schedule_screen.dart';
 import '../screens/profile_screen.dart';
@@ -51,10 +54,20 @@ import '../core/design_system.dart';
 class _AuthNotifier extends ChangeNotifier {
   StreamSubscription<User?>? _authSubscription;
   StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _userSubscription;
+  StreamSubscription<AppUser?>? _portalSubscription;
 
   _AuthNotifier() {
-    _authSubscription =
-        FirebaseAuth.instance.authStateChanges().listen(_handleAuthChange);
+    if (PortalConfiguration.current.brand.isBranded) {
+      _portalSubscription = AuthService.instance.watchPortalAppUser().listen(
+        (user) {
+          _cachedAppUser = user;
+          notifyListeners();
+        },
+      );
+    } else {
+      _authSubscription =
+          FirebaseAuth.instance.authStateChanges().listen(_handleAuthChange);
+    }
   }
 
   void _handleAuthChange(User? firebaseUser) {
@@ -80,6 +93,7 @@ class _AuthNotifier extends ChangeNotifier {
   void dispose() {
     _authSubscription?.cancel();
     _userSubscription?.cancel();
+    _portalSubscription?.cancel();
     super.dispose();
   }
 }
@@ -285,6 +299,10 @@ Widget _shellTransitionMotion({
 /// Call this from the app's auth state listener (or splash screen) to prime
 /// the user cache before navigation begins.
 Future<void> primeRouterUser() async {
+  if (PortalConfiguration.current.brand.isBranded) {
+    _cachedAppUser = await AuthService.instance.getCurrentAppUser();
+    return;
+  }
   final firebaseUser = FirebaseAuth.instance.currentUser;
   if (firebaseUser == null) {
     _cachedAppUser = null;
@@ -308,13 +326,21 @@ final router = GoRouter(
   initialLocation: '/',
   refreshListenable: _authNotifier,
   redirect: (context, state) {
-    final isLoggedIn = FirebaseAuth.instance.currentUser != null;
-    final location = state.matchedLocation;
+    final firebaseUser = FirebaseAuth.instance.currentUser;
+    final portal = PortalConfiguration.current;
+    final cachedIdentity = portal.brand.isBranded
+        ? _cachedAppUser?.portalIdentityUid
+        : _cachedAppUser?.id;
+    final scopePending =
+        portal.brand.isBranded && AuthService.instance.isPortalScopePending;
     return routeRedirectForAuthState(
-      isLoggedIn: isLoggedIn,
-      location: location,
-      user: _cachedAppUser,
+      isLoggedIn: firebaseUser != null,
+      location: state.matchedLocation,
+      user: !scopePending && firebaseUser?.uid == cachedIdentity
+          ? _cachedAppUser
+          : null,
       requestedAfterLogin: state.uri.queryParameters['redirect'],
+      portal: portal,
     );
   },
   routes: [
@@ -346,6 +372,14 @@ final router = GoRouter(
       path: '/app/announcements/:id',
       redirect: (context, state) =>
           '/announcements/${Uri.encodeComponent(state.pathParameters['id']!)}',
+    ),
+    GoRoute(
+      path: portalAccessPath,
+      pageBuilder: (context, state) => _shellTransitionPage(
+        state,
+        const PortalAccessScreen(),
+        motion: _ShellPageMotion.scaleFade,
+      ),
     ),
     GoRoute(
       path: '/unauthorized',
@@ -742,8 +776,11 @@ final router = GoRouter(
           ],
         ),
         StatefulShellBranch(routes: [
-          GoRoute(path: '/info', pageBuilder: (context, state) => _shellTransitionPage(
-            state, const InfoCentreScreen(), animatePrimary: false)),
+          GoRoute(
+              path: '/info',
+              pageBuilder: (context, state) => _shellTransitionPage(
+                  state, const InfoCentreScreen(),
+                  animatePrimary: false)),
         ]),
       ],
     ),

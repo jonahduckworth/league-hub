@@ -119,3 +119,52 @@ test('elevated cleanup can archive unchanged orphan scopes without member exposu
   await call('infoCentreUpsert','superAdmin',{...base,type:'section',id:section.id,expectedRevision:1,status:'archived'});
   assert.equal((await call('infoCentreList','superAdmin',{})).sections.some((item)=>item.id===section.id),false);
 });
+
+test('callables authorize the effective profile on each scoped request', async () => {
+  const {portalProfileId} = require('../lib/portalActor');
+  const {adminGetOverview} = require('../lib/admin');
+  const {adminCreateParticipantGroupRoom} = require('../lib/participantGroupRooms');
+  const uid = 'shared-identity';
+  const hsl = 'silent-ice-hsl';
+  const fsl = 'silent-ice-fsl';
+  const hslId = portalProfileId(uid, hsl);
+  const fslId = portalProfileId(uid, fsl);
+  const hslToken = {portalOrgId:hsl,portalProfileId:hslId};
+  const fslToken = {portalOrgId:fsl,portalProfileId:fslId};
+  const request = (token, orgId, details={}) => ({auth:{uid,token},data:{orgId,...details}});
+  const batch = adminDb.batch();
+  batch.set(adminDb.doc('users/'+uid), {orgId:'org',role:'superAdmin',isActive:true});
+  batch.set(adminDb.doc('users/'+hslId), {id:hslId,orgId:hsl,portalIdentityUid:uid,role:'staff',isActive:true});
+  batch.set(adminDb.doc('users/'+fslId), {id:fslId,orgId:fsl,portalIdentityUid:uid,role:'superAdmin',isActive:true});
+  batch.set(adminDb.doc('users/fsl-guest'), {id:'fsl-guest',orgId:fsl,role:'staff',isActive:true});
+  batch.set(adminDb.doc('organizations/'+hsl), {name:'HSL'});
+  batch.set(adminDb.doc('organizations/'+fsl), {name:'FSL'});
+  await batch.commit();
+
+  assert.ok(Array.isArray((await handlers.infoCentreList.run(request({}, 'org'))).sections));
+  assert.deepEqual((await handlers.infoCentreList.run(request(hslToken,hsl))).sections,[]);
+  await assert.rejects(handlers.infoCentreList.run(request(hslToken,'org')), {code:'permission-denied'});
+  await assert.rejects(handlers.infoCentreList.run(request(hslToken,fsl)), {code:'permission-denied'});
+  await assert.rejects(adminGetOverview.run(request(hslToken,hsl)), {code:'permission-denied'});
+  await assert.rejects(adminGetOverview.run(request({portalOrgId:hsl}, 'org')), {code:'permission-denied'});
+  await adminGetOverview.run(request(fslToken,fsl));
+
+  const room = await adminCreateParticipantGroupRoom.run(request(fslToken,fsl, {
+    name:'Shared account fixture',participantIds:[fslId,'fsl-guest'],
+  }));
+  const saved = await adminDb.doc('organizations/'+fsl+'/chatRooms/'+room.roomId).get();
+  assert.equal(saved.data().createdBy, fslId);
+  assert.ok(saved.data().participants.includes(fslId));
+  assert.ok(!saved.data().participants.includes(uid));
+
+  const {Timestamp} = require('firebase-admin/firestore');
+  const fslProfile = adminDb.doc('users/'+fslId);
+  await fslProfile.update({accountDeletionLockedUntil:Timestamp.fromMillis(Date.now() + 3600000)});
+  await assert.rejects(adminGetOverview.run(request(fslToken,fsl)), {code:'permission-denied'});
+  await fslProfile.update({accountDeletionLockedUntil:'malformed'});
+  await assert.rejects(adminGetOverview.run(request(fslToken,fsl)), {code:'permission-denied'});
+  await fslProfile.update({accountDeletionLockedUntil:Timestamp.fromMillis(Date.now() - 3600000)});
+  await adminGetOverview.run(request(fslToken,fsl));
+  await fslProfile.update({isActive:false});
+  await assert.rejects(adminGetOverview.run(request(fslToken,fsl)), {code:'permission-denied'});
+});

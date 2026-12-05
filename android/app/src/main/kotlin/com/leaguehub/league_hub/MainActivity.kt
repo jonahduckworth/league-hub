@@ -16,6 +16,8 @@ class MainActivity : FlutterActivity() {
     private val appUpdateChannelName = "league_hub/app_update"
     private val immediateUpdateRequestCode = 7315
     private var appUpdateManager: AppUpdateManager? = null
+    private val supportsAlternateIcons
+        get() = packageName == "com.leaguehub.league_hub"
     private val alternateIcons = mapOf(
         "AppIconJphl" to "com.leaguehub.league_hub.MainActivityJphl",
         "AppIconSoccer" to "com.leaguehub.league_hub.MainActivitySoccer",
@@ -34,9 +36,15 @@ class MainActivity : FlutterActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, appIconChannelName)
             .setMethodCallHandler { call, result ->
                 when (call.method) {
-                    "isSupported" -> result.success(true)
-                    "getCurrentIconName" -> result.success(currentIconName())
+                    "isSupported" -> result.success(supportsAlternateIcons)
+                    "getCurrentIconName" -> result.success(
+                        if (supportsAlternateIcons) currentIconName() else null
+                    )
                     "setIcon" -> {
+                        if (!supportsAlternateIcons) {
+                            result.error("unsupported", "This portal uses its own fixed icon.", null)
+                            return@setMethodCallHandler
+                        }
                         val iconName = call.argument<String?>("iconName")
                         try {
                             setIcon(iconName)

@@ -28,6 +28,7 @@ export const onUserRoleChanged = onDocumentUpdated(
 
     const newRoleLabel = roleLabels[newRole] || newRole;
 
+    if (after.portalIdentityUid && after.isActive !== true) return;
     const tokens = await getUserTokens([userId]);
 
     await sendNotification(
@@ -40,6 +41,7 @@ export const onUserRoleChanged = onDocumentUpdated(
         type: "role_changed",
         userId,
         newRole,
+        ...(after.portalIdentityUid && typeof after.orgId === "string" ? {orgId: after.orgId} : {}),
       },
     );
   },

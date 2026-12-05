@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../core/league_branding.dart';
+import '../core/portal_configuration.dart';
 import '../core/theme.dart';
 import '../models/app_user.dart';
 import '../providers/auth_provider.dart';
@@ -58,19 +59,22 @@ List<SettingsNavigationItem> buildAdministrationSettingsItems({
   ];
 }
 
-List<SettingsNavigationItem> buildPreferenceSettingsItems() {
-  return const [
-    SettingsNavigationItem(
-      icon: Icons.apps,
-      title: 'App Icon',
-      route: '/settings/app-icon',
-    ),
-    SettingsNavigationItem(
+List<SettingsNavigationItem> buildPreferenceSettingsItems({
+  bool includeAppIcon = true,
+}) {
+  return [
+    if (includeAppIcon)
+      const SettingsNavigationItem(
+        icon: Icons.apps,
+        title: 'App Icon',
+        route: '/settings/app-icon',
+      ),
+    const SettingsNavigationItem(
       icon: Icons.notifications_outlined,
       title: 'Notifications',
       route: '/settings/notifications',
     ),
-    SettingsNavigationItem(
+    const SettingsNavigationItem(
       icon: Icons.lock_outlined,
       title: 'Privacy & Security',
       route: '/settings/privacy',
@@ -216,7 +220,9 @@ class _SettingsContent extends ConsumerWidget {
       visibleTiles: visibleTiles,
       pendingInviteCount: pendingInviteCount,
     );
-    final preferenceItems = buildPreferenceSettingsItems();
+    final preferenceItems = buildPreferenceSettingsItems(
+      includeAppIcon: !PortalConfiguration.current.brand.isBranded,
+    );
     final showAdministrationSection =
         shouldShowAdministrationSettings(visibleTiles);
 

@@ -34,6 +34,8 @@ import type {
 } from "./types";
 import { db, demoMode } from "./firebase";
 import { demoData } from "./demo-data";
+import { canAccessAdmin } from "./admin-access";
+import { canEnterLeaguePortal, type LeaguePortalScope } from "./portal-brand";
 
 type LoadState = {
   data: AdminData;
@@ -167,16 +169,21 @@ function clearRestrictedFeedData(data: AdminData, feed: RestrictedFeed): AdminDa
   return { ...data, notificationEvents: [] };
 }
 
-export function useAdminData(currentUser?: AppUser | null) {
+export function useAdminData(user?: AppUser | null, portalScope?: LeaguePortalScope) {
+  const fixedOrgId = portalScope?.orgId;
+  const fixedBrandId = portalScope?.brandId;
+  const currentUser = fixedOrgId && (!user || !canEnterLeaguePortal(user, fixedOrgId)) ? null : user;
+  const canReadFullOrg = canAccessAdmin(currentUser);
   const currentUserId = currentUser?.id;
+  const useDemoData = demoMode && !fixedOrgId;
   const userScopeKey = currentUser
-    ? `${currentUser.id}:${currentUser.role}:${currentUser.orgId ?? ""}`
+    ? `${currentUser.id}:${currentUser.role}:${currentUser.orgId ?? ""}:${fixedOrgId ?? ""}`
     : undefined;
-  const currentUserOrgId = currentUser?.orgId ?? undefined;
+  const currentUserOrgId = currentUser ? fixedOrgId ?? currentUser.orgId ?? undefined : undefined;
   const currentUserRole = currentUser?.role;
   const [state, setState] = useState<LoadState>(() => ({
-    data: demoMode ? demoData : emptyData,
-    loading: !demoMode && Boolean(currentUser),
+    data: useDemoData ? demoData : emptyData,
+    loading: !useDemoData && Boolean(currentUser),
     selectedOrgId: currentUserOrgId,
     userScopeKey
   }));
@@ -184,13 +191,16 @@ export function useAdminData(currentUser?: AppUser | null) {
   const stateMatchesCurrentUser = state.userScopeKey === userScopeKey;
   const scopedData = stateMatchesCurrentUser
     ? state.data
-    : demoMode ? demoData : emptyData;
+    : useDemoData ? demoData : emptyData;
 
-  const selectedOrgId = !currentUser
+  const selection = !currentUser
     ? undefined
-    : currentUserRole === "platformOwner"
+    : currentUserRole === "platformOwner" && !fixedOrgId
       ? (stateMatchesCurrentUser ? state.selectedOrgId : undefined) ?? currentUserOrgId ?? scopedData.orgs[0]?.id
       : currentUserOrgId;
+  const selectedOrgId = fixedOrgId && !scopedData.orgs.some((organization) => organization.id === fixedOrgId)
+    ? undefined
+    : selection;
   const activeDataScope = useRef<{ orgId?: string; userScopeKey?: string }>({
     orgId: selectedOrgId,
     userScopeKey
@@ -204,25 +214,25 @@ export function useAdminData(currentUser?: AppUser | null) {
     if (state.userScopeKey === userScopeKey) return;
     structureRequestGeneration.current += 1;
     setState({
-      data: demoMode ? demoData : emptyData,
-      loading: !demoMode && Boolean(userScopeKey),
+      data: useDemoData ? demoData : emptyData,
+      loading: !useDemoData && Boolean(userScopeKey),
       selectedOrgId: currentUserOrgId,
       userScopeKey
     });
-  }, [currentUserOrgId, state.userScopeKey, userScopeKey]);
+  }, [currentUserOrgId, state.userScopeKey, useDemoData, userScopeKey]);
 
   const setSelectedOrgId = useCallback((orgId: string) => {
-    if (currentUserRole !== "platformOwner") return;
+    if (currentUserRole !== "platformOwner" || fixedOrgId) return;
     activeDataScope.current = { orgId, userScopeKey };
     structureRequestGeneration.current += 1;
     setState((current) => ({
       ...current,
       selectedOrgId: orgId,
-      loading: !demoMode,
+      loading: !useDemoData,
       error: undefined,
       data: clearOrganizationScopedData(current.data)
     }));
-  }, [currentUserRole, userScopeKey]);
+  }, [currentUserRole, fixedOrgId, useDemoData, userScopeKey]);
 
   const isActiveDataScope = useCallback((orgId: string) => (
     activeDataScope.current.orgId === orgId &&
@@ -274,7 +284,7 @@ export function useAdminData(currentUser?: AppUser | null) {
   }, []);
 
   useEffect(() => {
-    if (demoMode) return undefined;
+    if (useDemoData) return undefined;
     if (!db || !userScopeKey) {
       return undefined;
     }
@@ -291,7 +301,7 @@ export function useAdminData(currentUser?: AppUser | null) {
         };
     setState((current) => ({ ...scopeState(current), loading: true, error: undefined }));
 
-    if (currentUserRole === "platformOwner") {
+    if (currentUserRole === "platformOwner" && !fixedOrgId) {
       unsubscribers.push(onSnapshot(collection(db, "organizations"), (snap) => {
         if (!active) return;
         const orgs = snap.docs.map((item) => ({ id: item.id, ...item.data() })) as Organization[];
@@ -316,15 +326,16 @@ export function useAdminData(currentUser?: AppUser | null) {
     } else if (currentUserOrgId) {
       unsubscribers.push(onSnapshot(doc(db, "organizations", currentUserOrgId), (snap) => {
         if (!active) return;
-        const org = snap.exists() ? { id: snap.id, ...snap.data() } as Organization : undefined;
+        const candidate = snap.exists() ? { ...snap.data(), id: snap.id } as Organization : undefined;
+        const org = fixedBrandId && candidate?.portalBrand !== fixedBrandId ? undefined : candidate;
         setState((current) => {
           const scoped = scopeState(current);
           return {
             ...scoped,
             selectedOrgId: currentUserOrgId,
-            loading: org ? scoped.loading : false,
+            loading: org && (!fixedOrgId || canReadFullOrg) ? scoped.loading : false,
             data: {
-              ...scoped.data,
+              ...(fixedOrgId && !org ? emptyData : scoped.data),
               orgs: org ? [org] : [],
               selectedOrg: org
             }
@@ -341,11 +352,11 @@ export function useAdminData(currentUser?: AppUser | null) {
       structureRequestGeneration.current += 1;
       unsubscribers.forEach((unsubscribe) => unsubscribe());
     };
-  }, [currentUserOrgId, currentUserRole, userScopeKey]);
+  }, [canReadFullOrg, currentUserOrgId, currentUserRole, fixedBrandId, fixedOrgId, useDemoData, userScopeKey]);
 
   useEffect(() => {
-    if (demoMode) return undefined;
-    if (!db || !selectedOrgId || !userScopeKey || !currentUserId) {
+    if (useDemoData) return undefined;
+    if (!db || !selectedOrgId || !userScopeKey || !currentUserId || (fixedOrgId && !canReadFullOrg)) {
       return undefined;
     }
 
@@ -485,22 +496,22 @@ export function useAdminData(currentUser?: AppUser | null) {
       structureRequestGeneration.current += 1;
       unsubscribers.forEach((unsubscribe) => unsubscribe());
     };
-  }, [currentUserId, reloadStructure, selectedOrgId, userScopeKey]);
+  }, [canReadFullOrg, currentUserId, fixedOrgId, reloadStructure, selectedOrgId, useDemoData, userScopeKey]);
 
   const data = useMemo(() => {
     const source = state.userScopeKey === userScopeKey
       ? state.data
-      : demoMode ? demoData : emptyData;
+      : useDemoData ? demoData : emptyData;
     const selectedOrg = source.orgs.find((org) => org.id === selectedOrgId) ?? source.selectedOrg;
     const chatRooms = source.chatRooms.filter((room) =>
       room.type !== "direct" || room.participants.includes(currentUserId ?? "")
     );
     return { ...source, selectedOrg, chatRooms };
-  }, [currentUserId, selectedOrgId, state.data, state.userScopeKey, userScopeKey]);
+  }, [currentUserId, selectedOrgId, state.data, state.userScopeKey, useDemoData, userScopeKey]);
 
   return {
     data,
-    loading: !demoMode && Boolean(currentUser) && Boolean(db)
+    loading: !useDemoData && Boolean(currentUser) && Boolean(db)
       ? state.userScopeKey === userScopeKey ? state.loading : true
       : false,
     error: state.userScopeKey === userScopeKey ? state.error : undefined,

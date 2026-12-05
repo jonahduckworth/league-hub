@@ -978,6 +978,37 @@ describe("AdminApp operations shell", () => {
     expect(within(teamDrawer).getByText(/General chat room will be created automatically/i)).toBeTruthy();
   });
 
+  it("shows a Ref Buddy feed's latest publication and omits legacy RAMP controls", async () => {
+    window.history.replaceState(null, "", "/admin#schedule");
+    adminDataMocks.useAdminData.mockReturnValue({
+      data: {
+        ...demoData,
+        selectedOrg: { ...demoData.orgs[0], portalBrand: "hsl" },
+        scheduleSync: {
+          provider: "ref_buddy",
+          status: "warning",
+          message: "Schedule feed validation is pending.",
+          lastAttemptAt: "2026-11-29T10:00:00.000Z",
+          lastSuccessAt: "2026-11-29T09:55:00.000Z",
+          sourceAsOf: "2026-11-29T09:50:00.000Z",
+          eventCount: 42
+        }
+      },
+      loading: false,
+      selectedOrgId: "silent-ice-hsl",
+      setSelectedOrgId: adminDataMocks.setSelectedOrgId
+    });
+    render(<AdminApp />);
+
+    expect(await screen.findByRole("heading", { level: 2, name: "League schedule" })).toBeTruthy();
+    expect(screen.getByText("Schedule feed validation is pending.")).toBeTruthy();
+    expect(screen.getByText("Last published")).toBeTruthy();
+    expect(screen.getByText("Source as of")).toBeTruthy();
+    expect(screen.getByText("42")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Sync now" })).toBeNull();
+    expect(screen.queryByText("RAMP source settings")).toBeNull();
+  });
+
   it("shows native game data, sync health, and source controls in the schedule workspace", async () => {
     window.history.replaceState(null, "", "/admin#schedule");
     render(<AdminApp />);

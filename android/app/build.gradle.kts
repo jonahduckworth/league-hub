@@ -39,6 +39,27 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        manifestPlaceholders["appDisplayName"] = "League Hub"
+        manifestPlaceholders["appLinkHost"] = "leaguehub.ca"
+    }
+
+    flavorDimensions += "portal"
+    productFlavors {
+        create("leaguehub") {
+            dimension = "portal"
+        }
+        create("hsl") {
+            dimension = "portal"
+            applicationIdSuffix = ".hsl"
+            manifestPlaceholders["appDisplayName"] = "HSL Portal"
+            manifestPlaceholders["appLinkHost"] = "hsl.leaguehub.ca"
+        }
+        create("fsl") {
+            dimension = "portal"
+            applicationIdSuffix = ".fsl"
+            manifestPlaceholders["appDisplayName"] = "FSL Portal"
+            manifestPlaceholders["appLinkHost"] = "fsl.leaguehub.ca"
+        }
     }
 
     signingConfigs {

@@ -129,6 +129,13 @@ jobs:
             --only firestore,storage \
             "node --test functions/test/*.rules.js"
 
+      - name: Validate shared account sessions
+        run: |
+          npx --yes firebase-tools@15.27.0 emulators:exec \
+            --project demo-league-hub-shared-auth \
+            --only auth \
+            "node --test functions/test/portalSession.auth.js"
+
       - name: Configure Firebase credentials
         if: >-
           github.event_name != 'pull_request' &&

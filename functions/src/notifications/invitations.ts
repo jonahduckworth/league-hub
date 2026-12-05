@@ -1,6 +1,6 @@
 import * as admin from "firebase-admin";
 import {logger} from "firebase-functions";
-import {defineSecret} from "firebase-functions/params";
+import {defineBoolean, defineSecret} from "firebase-functions/params";
 import {onDocumentCreated as onFirestoreCreated} from "firebase-functions/v2/firestore";
 import { db, sendNotification } from "../helpers";
 import {
@@ -13,8 +13,10 @@ import {
   normalizeInvitationRecipient,
   normalizeInvitationToken,
 } from "../invitationEmailLogic";
+import {portalSharedAccountsEnabled} from "../portalMembership";
 
 const RESEND_API_KEY = defineSecret("RESEND_API_KEY");
+const legacyInvitationLinks = defineBoolean("PORTAL_LEGACY_INVITATION_LINKS_ENABLED", {default: false});
 const invitationSender = "League Hub <no-reply@leaguehub.ca>";
 
 function stringValue(value: unknown): string {
@@ -188,10 +190,13 @@ export const onInvitationCreated = onFirestoreCreated(
       }
     }
 
-    // If the invitee already has an account, notify them too.
+    // A matching email can have profiles in multiple leagues. Only send to a
+    // device registered in this invitation’s organization.
     const existingUserSnap = await db
       .collection("users")
       .where("email", "==", inviteeEmail)
+      .where("orgId", "==", orgId)
+      .where("isActive", "==", true)
       .limit(1)
       .get();
 
@@ -284,6 +289,8 @@ export const onInvitationEmailCreated = onFirestoreCreated(
     const organizationName = stringValue(organizationSnapshot.data()?.name) ||
       "your organization";
     const message = buildInvitationEmail({
+      orgId: event.params.orgId,
+      sharedAccountsEnabled: portalSharedAccountsEnabled() && legacyInvitationLinks.value(),
       recipientName: stringValue(invitation.displayName) || null,
       organizationName,
       role: stringValue(invitation.role),

@@ -126,11 +126,22 @@ jobs:
         if: env.SHOULD_DEPLOY == 'true'
         env:
           FIREBASE_ONLY: ${{ steps.targets.outputs.firebase_only }}
+          PORTAL_SHARED_ACCOUNTS_ENABLED: ${{ vars.PORTAL_SHARED_ACCOUNTS_ENABLED || 'false' }}
+          PORTAL_LEGACY_INVITATION_LINKS_ENABLED: ${{ vars.PORTAL_LEGACY_INVITATION_LINKS_ENABLED || 'false' }}
         run: |
           if [ -z "$FIREBASE_ONLY" ]; then
             echo "::error::No validated Function deploy targets were resolved."
             exit 1
           fi
+          for flag in "$PORTAL_SHARED_ACCOUNTS_ENABLED" "$PORTAL_LEGACY_INVITATION_LINKS_ENABLED"; do
+            if [[ "$flag" != "true" && "$flag" != "false" ]]; then
+              echo "::error::Portal release flags must be true or false."
+              exit 1
+            fi
+          done
+          printf 'PORTAL_SHARED_ACCOUNTS_ENABLED=%s\nPORTAL_LEGACY_INVITATION_LINKS_ENABLED=%s\n' \
+            "$PORTAL_SHARED_ACCOUNTS_ENABLED" "$PORTAL_LEGACY_INVITATION_LINKS_ENABLED" \
+            > functions/.env.jdb-league-hub
           force_args=()
           if [ "$FORCE_DEPLOY" = "true" ]; then
             force_args+=(--force)

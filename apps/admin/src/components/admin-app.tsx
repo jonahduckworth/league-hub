@@ -46,8 +46,8 @@ import {
   X,
   Users
 } from "lucide-react";
-import { onAuthStateChanged, signInWithEmailAndPassword, signOut, type User as FirebaseUser } from "firebase/auth";
-import { collection, doc, getDoc } from "firebase/firestore";
+import { onAuthStateChanged, onIdTokenChanged, signInWithCustomToken, signInWithEmailAndPassword, signOut, type User as FirebaseUser } from "firebase/auth";
+import { collection, doc, getDoc, getDocFromServer } from "firebase/firestore";
 import { deleteObject, getDownloadURL, ref as storageRef, uploadBytes } from "firebase/storage";
 import { DragEvent, FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -78,6 +78,8 @@ import { isPolicyFileAllowed, policyStoragePath, POLICY_CATEGORIES, POLICY_FILE_
 import { buildStructureRelationshipIndex, type StructureRelationshipIndex } from "@/lib/structure-relationships";
 import { structureLogoStoragePath, validateStructureLogoFile } from "@/lib/structure-logo";
 import { demoUser } from "@/lib/demo-data";
+import { canEnterLeaguePortal, portalConfig, type PortalConfig } from "@/lib/portal-brand";
+import { createAuthOperationQueue, matchesScopedPortalProfile, portalSessionToken, scopedPortalProfileId, type AuthOperationQueue } from "@/lib/portal-auth";
 import type {
   AdminData,
   Announcement,
@@ -95,7 +97,10 @@ import type {
   UserRole
 } from "@/lib/types";
 import { InfoCentreWorkspace } from "./info-centre";
+import { PortalInvitation } from "./portal-invitation";
 import { Badge, Button, Card, Field, Input, Select, Textarea, type BadgeTone } from "./ui";
+
+const invitationRoute = "accept-invite";
 
 type SectionId = "overview" | "people" | "structure" | "schedule" | "chats" | "announcements" | "policies" | "info";
 
@@ -148,14 +153,31 @@ async function fetchAdminProfile(firebaseUser: FirebaseUser): Promise<ActionResu
   }
 }
 
-export function AdminApp() {
-  const [currentUser, setCurrentUser] = useState<AppUser | null>(demoMode ? demoUser : null);
+export function AdminApp({ portal = portalConfig }: { portal?: PortalConfig } = {}) {
+  const { brand } = portal;
+  const fixedOrgId = portal.kind === "league" ? portal.orgId : undefined;
+  const portalAvailable = portal.kind !== "invalid" && (!fixedOrgId || !demoMode);
+  const [currentUser, setCurrentUser] = useState<AppUser | null>(demoMode && !fixedOrgId ? demoUser : null);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [firebaseIdentity, setFirebaseIdentity] = useState<FirebaseUser | null>(null);
+  const [sessionLoading, setSessionLoading] = useState(Boolean(fixedOrgId));
+  const [invitationOpen, setInvitationOpen] = useState(false);
+  const [runAuthOperation] = useState(createAuthOperationQueue);
   const [section, setSection] = useState<SectionId>("overview");
   const [message, setMessage] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
-  const { data, loading, error, selectedOrgId, setSelectedOrgId, reloadStructure, isActiveDataScope } = useAdminData(canAccessAdmin(currentUser) ? currentUser : null);
+  const authorizedUser = portalAvailable && !invitationOpen && currentUser &&
+    (!fixedOrgId || canEnterLeaguePortal(currentUser, fixedOrgId)) ? currentUser : null;
+  const { data, loading, error, selectedOrgId, setSelectedOrgId, reloadStructure, isActiveDataScope } =
+    useAdminData(
+      fixedOrgId || canAccessAdmin(authorizedUser) ? authorizedUser : null,
+      portal.kind === "league" ? { orgId: portal.orgId, brandId: portal.brand.id } : undefined
+    );
+  const usesRefBuddySchedule = Boolean(
+    fixedOrgId || data.selectedOrg?.portalBrand || data.selectedOrg?.refBuddyScheduleIntegration ||
+    data.scheduleSync?.provider === "ref_buddy"
+  );
 
   const loadSignedInUser = useCallback(async (firebaseUser: FirebaseUser): Promise<ActionResult<AppUser>> => {
     const result = await fetchAdminProfile(firebaseUser);
@@ -170,14 +192,14 @@ export function AdminApp() {
   }, []);
 
   useEffect(() => {
-    if (demoMode || !auth || !db) return undefined;
+    if (demoMode || !auth || !db || !portalAvailable || fixedOrgId) return undefined;
     let mounted = true;
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
+      if (!mounted) return;
+      setFirebaseIdentity(firebaseUser);
       if (!firebaseUser) {
-        if (mounted) {
-          setCurrentUser(null);
-          setAuthError(null);
-        }
+        setCurrentUser(null);
+        setAuthError(null);
         return;
       }
       const result = await fetchAdminProfile(firebaseUser);
@@ -194,11 +216,97 @@ export function AdminApp() {
       mounted = false;
       unsubscribe();
     };
-  }, []);
+  }, [fixedOrgId, portalAvailable]);
+
+  useEffect(() => {
+    if (!fixedOrgId || !portalAvailable || !auth || !db) return undefined;
+    const clientAuth = auth;
+    const database = db;
+    let active = true;
+    let revision = 0;
+    let publishedIdentity: FirebaseUser | null = null;
+    let exchangedIdentity: FirebaseUser | null = null;
+    const unsubscribe = onIdTokenChanged(clientAuth, (user) => {
+      if (!active) return;
+      const observed = ++revision;
+      setFirebaseIdentity(user);
+      setAuthError(null);
+      const acceptingInvitation = window.location.hash === `#${invitationRoute}`;
+      const identityChanged = user !== publishedIdentity;
+      if (identityChanged || acceptingInvitation) setCurrentUser(null);
+      setSessionLoading(Boolean(user && identityChanged && !acceptingInvitation));
+      if (!user || acceptingInvitation) return;
+
+      // Same UID can represent distinct token sessions. Compare the observed
+      // token event and Firebase User object before accepting async results.
+      const isCurrent = () => active && revision === observed &&
+        clientAuth.currentUser === user && window.location.hash !== `#${invitationRoute}`;
+
+      void runAuthOperation(async () => {
+        if (!isCurrent()) return;
+        const { claims } = await user.getIdTokenResult();
+        if (!isCurrent()) return;
+        const profileId = scopedPortalProfileId(claims, fixedOrgId);
+        if (profileId) {
+          const snapshot = await getDocFromServer(doc(database, "users", profileId));
+          if (!isCurrent()) return;
+          const profile = snapshot.exists() ? { ...snapshot.data(), id: snapshot.id } as AppUser : null;
+          if (!profile || !matchesScopedPortalProfile(profile, user, profileId, fixedOrgId)) {
+            throw new Error("This account does not have active access to this league.");
+          }
+          publishedIdentity = user;
+          setCurrentUser(profile);
+          setSessionLoading(false);
+          return;
+        }
+
+        setCurrentUser(null);
+        setSessionLoading(true);
+        if (exchangedIdentity === user) {
+          throw new Error("The returned session does not match this league.");
+        }
+
+        // Platform operations still use the existing global owner profile.
+        if (claims.portalOrgId === undefined && claims.portalProfileId === undefined) {
+          const legacy = await fetchAdminProfile(user);
+          if (!isCurrent()) return;
+          if (legacy.ok && legacy.data.id === user.uid && legacy.data.isActive && legacy.data.role === "platformOwner") {
+            publishedIdentity = user;
+            setCurrentUser(legacy.data);
+            setSessionLoading(false);
+            return;
+          }
+        }
+
+        const result = await callAdmin<{ customToken?: unknown }>("openPortalSession", { orgId: fixedOrgId });
+        if (!isCurrent()) return;
+        const token = portalSessionToken(result);
+        const credential = await signInWithCustomToken(clientAuth, token);
+        exchangedIdentity = credential.user;
+        if (credential.user.uid !== user.uid && clientAuth.currentUser === credential.user) {
+          await signOut(clientAuth);
+          throw new Error("The returned session does not match this account.");
+        }
+        // The token event resolves the scoped profile after the exchange.
+      }).catch(() => {
+        if (isCurrent()) {
+          publishedIdentity = null;
+          setCurrentUser(null);
+          setSessionLoading(false);
+          setAuthError("This account could not open the league portal. Check your invitation or contact your league.");
+        }
+      });
+    });
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, [fixedOrgId, invitationOpen, portalAvailable, runAuthOperation]);
 
   useEffect(() => {
     const syncSectionFromUrl = () => {
       const requested = window.location.hash.replace("#", "") as SectionId;
+      setInvitationOpen(window.location.hash === `#${invitationRoute}`);
       setSection(navItems.some((item) => item.id === requested) ? requested : "overview");
     };
 
@@ -232,6 +340,9 @@ export function AdminApp() {
       setActionError(missingOrg);
       return { ok: false, error: missingOrg };
     }
+    if (usesRefBuddySchedule && (name === "adminSyncSchedule" || name === "adminUpdateScheduleIntegration")) {
+      return { ok: false, error: "This schedule is managed by the Ref Buddy feed." };
+    }
     if (demoMode) {
       setMessage(`${adminActionLabel(name)} is disabled in demo mode.`);
       return { ok: false, error: "Demo mode" };
@@ -239,7 +350,7 @@ export function AdminApp() {
     setActionError(null);
     setMessage(null);
     try {
-      const result = await callAdmin(name, { orgId, ...payload });
+      const result = await callAdmin(name, { ...payload, orgId });
       if (!isActiveDataScope(orgId)) return { ok: true, data: result };
       if (name.startsWith("adminUpsert") || name.startsWith("adminDelete")) {
         await reloadStructure(orgId);
@@ -252,31 +363,100 @@ export function AdminApp() {
       if (isActiveDataScope(orgId)) setActionError(errorMessage);
       return { ok: false, error: errorMessage };
     }
-  }, [isActiveDataScope, reloadStructure, selectedOrgId]);
+  }, [isActiveDataScope, reloadStructure, selectedOrgId, usesRefBuddySchedule]);
+
+  const openInvitation = () => {
+    window.location.hash = invitationRoute;
+  };
+  const closeInvitation = () => {
+    window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
+    setInvitationOpen(false);
+    if (!fixedOrgId && auth?.currentUser) void loadSignedInUser(auth.currentUser);
+  };
+  const signOutActiveUser = () => {
+    const clientAuth = auth;
+    if (!clientAuth) {
+      setCurrentUser(null);
+      return;
+    }
+    void runAuthOperation(() => signOut(clientAuth)).catch(() => {
+      setAuthError("Sign-out did not finish. Try again.");
+    });
+  };
+
+  if (!portalAvailable) {
+    return <SystemPanel title="Portal unavailable" description="Contact League Hub support to confirm this portal's configuration." />;
+  }
 
   if (!demoMode && !hasFirebaseConfig()) {
     return <ConfigMissing />;
   }
 
+  if (invitationOpen && !demoMode) {
+    return <PortalInvitation portal={portal} identity={firebaseIdentity} runAuthOperation={runAuthOperation} onBack={closeInvitation} />;
+  }
+
+  if (fixedOrgId && sessionLoading) {
+    return (
+      <main className="grid min-h-screen place-items-center bg-shell px-4" aria-busy="true">
+        <p role="status" className="text-sm font-semibold text-muted">Checking access to {brand.name}…</p>
+      </main>
+    );
+  }
+
+  if (fixedOrgId && firebaseIdentity && !authorizedUser) {
+    return (
+      <SystemPanel
+        title={currentUser?.role === "staff" ? "Administrator access required" : "Portal access unavailable"}
+        description={authError ?? (currentUser?.role === "staff"
+          ? "Your league membership is active. This web workspace is available to administrators and managers."
+          : `This account does not have administrator access to ${brand.name}.`)}
+      >
+        <div className="mt-5 flex flex-wrap gap-3">
+          <Button variant="secondary" onClick={signOutActiveUser}>Sign out</Button>
+          <Button onClick={openInvitation}>Accept invitation</Button>
+        </div>
+      </SystemPanel>
+    );
+  }
+
   if (!currentUser) {
     return (
       <LoginPanel
+        brand={brand}
         authError={authError}
         onClearAuthError={() => setAuthError(null)}
-        onSignedIn={loadSignedInUser}
+        onSignedIn={fixedOrgId ? undefined : loadSignedInUser}
+        onAcceptInvitation={demoMode || !fixedOrgId ? undefined : openInvitation}
+        runAuthOperation={runAuthOperation}
       />
     );
   }
 
   if (currentUser.isActive && currentUser.role === "managerAdmin" && currentUser.orgId) {
-    return <main className="min-h-screen bg-shell p-4 sm:p-8"><div className="mx-auto max-w-6xl"><div className="mb-6 flex justify-between gap-3"><p className="font-bold">League Hub · Assigned resources</p><Button variant="secondary" onClick={() => { if (auth) void signOut(auth); }}>Sign out</Button></div><InfoCentreWorkspace key={currentUser.id} currentUser={currentUser} orgId={currentUser.orgId} /></div></main>;
+    const resourceOrgId = fixedOrgId ? selectedOrgId : currentUser.orgId;
+    return (
+      <main className="min-h-screen bg-shell p-4 sm:p-8">
+        <div className="mx-auto max-w-6xl">
+          <div className="mb-6 flex items-center justify-between gap-3">
+            <p className="font-bold">{brand.name} · Assigned resources</p>
+            <Button variant="secondary" onClick={signOutActiveUser}>Sign out</Button>
+          </div>
+          {resourceOrgId ? (
+            <InfoCentreWorkspace key={currentUser.id} currentUser={currentUser} orgId={resourceOrgId} />
+          ) : loading ? <LoadingState /> : (
+            <Card className="p-6 text-sm font-medium text-muted">This organization is unavailable. Contact League Hub support for access.</Card>
+          )}
+        </div>
+      </main>
+    );
   }
   if (!canAccessAdmin(currentUser)) {
     return <BlockedPanel user={currentUser} />;
   }
 
   const activeNavItem = navItems.find((item) => item.id === section) ?? navItems[0];
-  const organizationLabel = data.selectedOrg?.name ?? "No organization selected";
+  const organizationLabel = data.selectedOrg?.name ?? (fixedOrgId ? brand.name : "No organization selected");
 
   return (
     <div className="min-h-screen bg-shell">
@@ -284,10 +464,10 @@ export function AdminApp() {
         <div className="border-b border-white/10 px-6 py-6">
           <div className="flex items-center gap-3">
             <span className="grid size-11 place-items-center overflow-hidden rounded-xl bg-navy ring-1 ring-white/15">
-              <Image src="/league-hub-icon.png" width={44} height={44} alt="" priority />
+              <Image src={brand.icon} width={44} height={44} alt="" priority />
             </span>
             <div>
-              <div className="text-base font-extrabold tracking-[-0.02em]">League Hub</div>
+              <div className="text-base font-extrabold tracking-[-0.02em]">{brand.name}</div>
               <div className="text-xs font-semibold text-white/55">Admin workspace</div>
             </div>
           </div>
@@ -320,7 +500,7 @@ export function AdminApp() {
                 type="button"
                 aria-label={item.label}
                 aria-current={selected ? "page" : undefined}
-                className={`group flex min-h-[58px] items-center gap-3 rounded-2xl px-3.5 text-left transition-[background-color,color,transform] duration-200 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#5eead4] ${
+                className={`group flex min-h-[58px] items-center gap-3 rounded-2xl px-3.5 text-left transition-[background-color,color,transform] duration-200 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-highlight ${
                   selected ? "bg-white text-navy shadow-lift" : "text-white/65 hover:bg-white/[0.07] hover:text-white"
                 }`}
                 onClick={() => navigateToSection(item.id)}
@@ -330,7 +510,7 @@ export function AdminApp() {
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-bold">{item.label}</span>
-                  <span className={`mt-0.5 block truncate text-[11px] font-medium ${selected ? "text-muted" : "text-white/60"}`}>{item.description}</span>
+                  <span className={`mt-0.5 block truncate text-[11px] font-medium ${selected ? "text-muted" : "text-white/60"}`}>{item.id === "schedule" && usesRefBuddySchedule ? "Games and feed status" : item.description}</span>
                 </span>
                 {selected && <ChevronRight className="size-4 text-teal" aria-hidden />}
               </button>
@@ -349,8 +529,8 @@ export function AdminApp() {
             <button
               type="button"
               aria-label="Sign out"
-              onClick={() => auth ? signOut(auth) : setCurrentUser(null)}
-              className="grid size-10 shrink-0 place-items-center rounded-xl text-white/65 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#5eead4]"
+              onClick={signOutActiveUser}
+              className="grid size-10 shrink-0 place-items-center rounded-xl text-white/65 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-highlight"
             >
               <LogOut className="size-4" aria-hidden />
             </button>
@@ -368,7 +548,7 @@ export function AdminApp() {
                 onClick={() => navigateToSection("overview")}
                 className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-xl bg-navy text-white transition-colors hover:bg-[#243449] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-teal/20 lg:hidden"
               >
-                <ShieldCheck className="size-5" aria-hidden />
+                {fixedOrgId ? <Image src={brand.icon} width={36} height={36} alt="" /> : <ShieldCheck className="size-5" aria-hidden />}
               </button>
               <div className="min-w-0">
                 <h1 className="truncate text-lg font-extrabold tracking-[-0.02em] text-ink sm:text-xl">{activeNavItem.label}</h1>
@@ -376,7 +556,7 @@ export function AdminApp() {
               </div>
             </div>
             <div className="flex shrink-0 items-center gap-2">
-              {currentUser.role === "platformOwner" && (
+              {currentUser.role === "platformOwner" && !fixedOrgId && (
                 <select
                   aria-label="Organization"
                   value={selectedOrgId ?? ""}
@@ -392,12 +572,12 @@ export function AdminApp() {
                 <RefreshCw className="size-4" aria-hidden />
                 <span className="hidden sm:inline">Refresh</span>
               </Button>
-              <Button variant="ghost" className="size-11 px-0 lg:hidden" onClick={() => auth ? signOut(auth) : setCurrentUser(null)} aria-label="Sign out">
+              <Button variant="ghost" className="size-11 px-0 lg:hidden" onClick={signOutActiveUser} aria-label="Sign out">
                 <LogOut className="size-4" aria-hidden />
               </Button>
             </div>
           </div>
-          {currentUser.role === "platformOwner" && (
+          {currentUser.role === "platformOwner" && !fixedOrgId && (
             <div className="border-t border-line/70 px-4 py-2.5 sm:hidden">
               <label className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 text-xs font-bold text-muted">
                 <span>Organization</span>
@@ -424,7 +604,9 @@ export function AdminApp() {
               {error && <StatusNotice tone="error" message={error} />}
             </div>
             <div key={`${selectedOrgId ?? "none"}:${section}`} className={`${message || actionError || error ? "mt-5" : ""} page-enter`}>
-              {loading ? <LoadingState /> : renderSection(section, data, currentUser, runAction, selectedOrgId)}
+              {loading ? <LoadingState /> : fixedOrgId && !selectedOrgId ? (
+                <Card className="p-6 text-sm font-medium text-muted">This organization is unavailable. Contact League Hub support for access.</Card>
+              ) : renderSection(section, data, currentUser, runAction, selectedOrgId, usesRefBuddySchedule)}
             </div>
           </div>
         </main>
@@ -443,7 +625,7 @@ export function AdminApp() {
                 aria-label={item.label}
                 aria-current={selected ? "page" : undefined}
                 onClick={() => navigateToSection(item.id)}
-                className={`flex min-h-[54px] min-w-0 flex-col items-center justify-center gap-1 rounded-2xl px-1 text-[10px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#5eead4] ${selected ? "bg-white text-navy" : "text-white/70 hover:text-white"}`}
+                className={`flex min-h-[54px] min-w-0 flex-col items-center justify-center gap-1 rounded-2xl px-1 text-[10px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-highlight ${selected ? "bg-white text-navy" : "text-white/70 hover:text-white"}`}
               >
                 <Icon className={`size-[18px] ${selected ? "text-teal" : ""}`} aria-hidden />
                 <span className="max-w-full truncate">{item.mobileLabel}</span>
@@ -455,7 +637,7 @@ export function AdminApp() {
             aria-label="More sections"
             aria-current={mobileMoreItems.some((item) => item.id === section) ? "page" : undefined}
             onClick={() => setMobileMoreOpen(true)}
-            className={`flex min-h-[54px] min-w-0 flex-col items-center justify-center gap-1 rounded-2xl px-1 text-[10px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#5eead4] ${mobileMoreItems.some((item) => item.id === section) ? "bg-white text-navy" : "text-white/70 hover:text-white"}`}
+            className={`flex min-h-[54px] min-w-0 flex-col items-center justify-center gap-1 rounded-2xl px-1 text-[10px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-highlight ${mobileMoreItems.some((item) => item.id === section) ? "bg-white text-navy" : "text-white/70 hover:text-white"}`}
           >
             <Menu className={`size-[18px] ${mobileMoreItems.some((item) => item.id === section) ? "text-teal" : ""}`} aria-hidden />
             <span className="max-w-full truncate">More</span>
@@ -487,7 +669,7 @@ export function AdminApp() {
                   </span>
                   <span className="min-w-0">
                     <span className="block text-sm font-extrabold text-ink">{item.label}</span>
-                    <span className="mt-0.5 block text-xs font-semibold text-muted">{item.description}</span>
+                    <span className="mt-0.5 block text-xs font-semibold text-muted">{item.id === "schedule" && usesRefBuddySchedule ? "Games and feed status" : item.description}</span>
                   </span>
                 </button>
               );
@@ -499,7 +681,7 @@ export function AdminApp() {
   );
 }
 
-function renderSection(section: SectionId, data: AdminData, currentUser: AppUser, runAction: ActionRunner, selectedOrgId?: string) {
+function renderSection(section: SectionId, data: AdminData, currentUser: AppUser, runAction: ActionRunner, selectedOrgId: string | undefined, usesRefBuddySchedule: boolean) {
   switch (section) {
     case "info":
       return <InfoCentreWorkspace key={`${currentUser.id}:${selectedOrgId}`} currentUser={currentUser} orgId={selectedOrgId} />;
@@ -508,7 +690,7 @@ function renderSection(section: SectionId, data: AdminData, currentUser: AppUser
     case "structure":
       return <StructureSection data={data} currentUser={currentUser} runAction={runAction} />;
     case "schedule":
-      return <ScheduleSection data={data} currentUser={currentUser} runAction={runAction} />;
+      return <ScheduleSection data={data} currentUser={currentUser} runAction={runAction} usesRefBuddySchedule={usesRefBuddySchedule} />;
     case "chats":
       return <ChatRoomsSection data={data} currentUser={currentUser} runAction={runAction} />;
     case "announcements":
@@ -521,13 +703,19 @@ function renderSection(section: SectionId, data: AdminData, currentUser: AppUser
 }
 
 function LoginPanel({
+  brand,
   authError,
   onClearAuthError,
-  onSignedIn
+  onSignedIn,
+  onAcceptInvitation,
+  runAuthOperation
 }: {
+  brand: PortalConfig["brand"];
   authError?: string | null;
   onClearAuthError: () => void;
-  onSignedIn: (firebaseUser: FirebaseUser) => Promise<ActionResult<AppUser>>;
+  onSignedIn?: (firebaseUser: FirebaseUser) => Promise<ActionResult<AppUser>>;
+  onAcceptInvitation?: () => void;
+  runAuthOperation: AuthOperationQueue;
 }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -544,10 +732,11 @@ function LoginPanel({
     }
     setSubmitting(true);
     try {
-      const credential = await signInWithEmailAndPassword(auth, email, password);
-      const result = await onSignedIn(credential.user);
-      if (!result.ok) {
-        setError(result.error);
+      const clientAuth = auth;
+      const credential = await runAuthOperation(() => signInWithEmailAndPassword(clientAuth, email.trim(), password));
+      if (onSignedIn) {
+        const result = await onSignedIn(credential.user);
+        if (!result.ok) setError(result.error);
       }
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Sign in failed.");
@@ -564,16 +753,16 @@ function LoginPanel({
         <section className="hidden flex-col justify-between bg-hero-glow p-12 text-white lg:flex">
           <div className="flex items-center gap-3">
             <span className="grid size-12 place-items-center overflow-hidden rounded-[14px] bg-navy ring-1 ring-white/15">
-              <Image src="/league-hub-icon.png" width={48} height={48} alt="" priority />
+              <Image src={brand.icon} width={48} height={48} alt="" priority />
             </span>
             <div>
-              <p className="text-lg font-extrabold tracking-[-0.02em]">League Hub</p>
+              <p className="text-lg font-extrabold tracking-[-0.02em]">{brand.name}</p>
               <p className="text-xs font-semibold text-white/55">Admin operations</p>
             </div>
           </div>
           <div className="max-w-lg">
             <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.07] px-3 py-1.5 text-xs font-bold text-white/75">
-              <Sparkles className="size-3.5 text-[#5eead4]" aria-hidden /> One place to run the league
+              <Sparkles className="size-3.5 text-brand-highlight" aria-hidden /> One place to run the league
             </span>
             <h2 className="mt-6 text-5xl font-extrabold leading-[1.08] tracking-[-0.045em]">
               Clear operations.<br />Better game days.
@@ -584,7 +773,7 @@ function LoginPanel({
             <div className="mt-8 grid gap-3">
               {["Role-aware member access", "League and team structure", "Communications and policy control"].map((feature) => (
                 <div key={feature} className="flex items-center gap-3 text-sm font-semibold text-white/80">
-                  <span className="grid size-7 place-items-center rounded-full bg-[#2dd4bf]/15 text-[#5eead4]">
+                  <span className="grid size-7 place-items-center rounded-full bg-[#2dd4bf]/15 text-brand-highlight">
                     <CheckCircle2 className="size-4" aria-hidden />
                   </span>
                   {feature}
@@ -592,7 +781,7 @@ function LoginPanel({
               ))}
             </div>
           </div>
-          <p className="text-xs font-semibold text-white/55">Secure access for authorized League Hub administrators.</p>
+          <p className="text-xs font-semibold text-white/55">Secure access for authorized {brand.name} administrators.</p>
         </section>
 
         <section className="flex items-center px-5 py-8 sm:px-10 lg:px-14">
@@ -600,16 +789,16 @@ function LoginPanel({
             <div className="mb-9">
               <div className="mb-8 flex items-center gap-3 lg:hidden">
                 <span className="grid size-11 place-items-center overflow-hidden rounded-xl bg-navy">
-                  <Image src="/league-hub-icon.png" width={44} height={44} alt="" priority />
+                  <Image src={brand.icon} width={44} height={44} alt="" priority />
                 </span>
                 <div>
-                  <p className="font-extrabold text-ink">League Hub</p>
+                  <p className="font-extrabold text-ink">{brand.name}</p>
                   <p className="text-xs font-semibold text-muted">Admin operations</p>
                 </div>
               </div>
               <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-teal">Administrator access</p>
               <h1 className="mt-3 text-3xl font-extrabold tracking-[-0.035em] text-ink sm:text-4xl">Welcome back</h1>
-              <p className="mt-3 text-sm font-medium leading-6 text-muted">Sign in with your League Hub administrator account.</p>
+              <p className="mt-3 text-sm font-medium leading-6 text-muted">Sign in with your {brand.name} administrator account.</p>
             </div>
             <div className="grid gap-5">
               <Field label="Email address">
@@ -641,6 +830,11 @@ function LoginPanel({
                 {submitting ? <><RefreshCw className="size-4 animate-spin" aria-hidden />Signing in...</> : <>Sign in<ChevronRight className="size-4" aria-hidden /></>}
               </Button>
             </div>
+            {onAcceptInvitation && (
+              <Button type="button" variant="ghost" className="mt-3 w-full" disabled={submitting} onClick={onAcceptInvitation}>
+                Accept invitation
+              </Button>
+            )}
             <div className="mt-8 flex items-center gap-2 border-t border-line pt-5 text-xs font-semibold text-muted">
               <ShieldCheck className="size-4 text-teal" aria-hidden /> Protected by Firebase Authentication
             </div>
@@ -669,7 +863,7 @@ function BlockedPanel({ user }: { user: AppUser }) {
   );
 }
 
-function SystemPanel({ title, description }: { title: string; description: string }) {
+function SystemPanel({ title, description, children }: { title: string; description: string; children?: React.ReactNode }) {
   return (
     <main className="relative grid min-h-screen place-items-center overflow-hidden bg-navy px-4 py-8">
       <div className="pointer-events-none absolute right-0 top-0 size-96 rounded-full bg-teal/20 blur-3xl" />
@@ -679,6 +873,7 @@ function SystemPanel({ title, description }: { title: string; description: strin
         </span>
         <h1 className="mt-5 text-2xl font-extrabold tracking-[-0.025em] text-ink">{title}</h1>
         <p className="mt-3 text-sm font-medium leading-6 text-muted">{description}</p>
+        {children}
       </Card>
     </main>
   );
@@ -738,7 +933,7 @@ function OverviewSection({ data }: { data: AdminData }) {
         <div className="relative flex flex-col gap-7 sm:flex-row sm:items-end sm:justify-between">
           <div className="max-w-2xl">
             <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.07] px-3 py-1.5 text-xs font-bold text-white/70">
-              <Activity className="size-3.5 text-[#5eead4]" aria-hidden /> Operations overview
+              <Activity className="size-3.5 text-brand-highlight" aria-hidden /> Operations overview
             </span>
             <h2 className="mt-5 text-3xl font-extrabold tracking-[-0.04em] sm:text-4xl">
               {data.selectedOrg?.name ?? "League Hub"} control center
@@ -919,11 +1114,11 @@ function ManagementWorkspace<T extends string>({
         <div className="relative grid gap-6">
           <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
             <div className="flex min-w-0 items-start gap-4">
-              <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-white/10 text-[#5eead4] ring-1 ring-white/15 sm:size-14">
+              <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-white/10 text-brand-highlight ring-1 ring-white/15 sm:size-14">
                 <HeroIcon className="size-5 sm:size-6" aria-hidden />
               </span>
               <div className="min-w-0">
-                <p className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-[#8ff3e7]">{eyebrow}</p>
+                <p className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-brand-highlight-soft">{eyebrow}</p>
                 <h2 className="mt-2 text-2xl font-extrabold tracking-[-0.035em] sm:text-3xl">{title}</h2>
                 <p className="mt-2 max-w-3xl text-sm font-medium leading-6 text-white/65 sm:text-base sm:leading-7">{description}</p>
               </div>
@@ -965,7 +1160,7 @@ function ManagementWorkspace<T extends string>({
                       selected ? "border-navy bg-navy text-white shadow-soft" : "border-line bg-[#f8fafc] text-ink hover:border-[#b8c4d2] hover:bg-white"
               }`}
             >
-                    <Icon className={`size-4 ${selected ? "text-[#5eead4]" : "text-muted"}`} aria-hidden />
+                    <Icon className={`size-4 ${selected ? "text-brand-highlight" : "text-muted"}`} aria-hidden />
                     {item.label}
                     <span className={`rounded-full px-2 py-0.5 text-[11px] font-extrabold ${selected ? "bg-white/10 text-white/75" : "bg-white text-muted ring-1 ring-line"}`}>{item.count}</span>
             </button>
@@ -1333,9 +1528,14 @@ function DrawerEditActions({
 
 type PeopleView = "all" | "managers" | "staff" | "invites" | "expired";
 
-function ScheduleSection({ data, currentUser, runAction }: { data: AdminData; currentUser: AppUser; runAction: ActionRunner }) {
-  const integration = data.selectedOrg?.scheduleIntegration;
-  const canManage = currentUser.role === "platformOwner" || currentUser.role === "superAdmin";
+function ScheduleSection({ data, currentUser, runAction, usesRefBuddySchedule }: {
+  data: AdminData;
+  currentUser: AppUser;
+  runAction: ActionRunner;
+  usesRefBuddySchedule: boolean;
+}) {
+  const integration = usesRefBuddySchedule ? undefined : data.selectedOrg?.scheduleIntegration;
+  const canManageRamp = !usesRefBuddySchedule && canAccessAdmin(currentUser);
   const [view, setView] = useState<"upcoming" | "results">("upcoming");
   const [loadedAt] = useState(() => Date.now());
   const [syncing, setSyncing] = useState(false);
@@ -1353,7 +1553,7 @@ function ScheduleSection({ data, currentUser, runAction }: { data: AdminData; cu
     .filter((event) => event.status === "final")
     .sort((first, second) => (toDate(second.startsAt)?.getTime() ?? 0) - (toDate(first.startsAt)?.getTime() ?? 0));
   const visibleEvents = view === "upcoming" ? upcoming : results;
-  const sync = data.scheduleSync;
+  const sync = usesRefBuddySchedule && data.scheduleSync?.provider !== "ref_buddy" ? undefined : data.scheduleSync;
   const syncTone = sync?.status === "ok"
     ? "good"
     : sync?.status === "warning" || sync?.status === "running"
@@ -1388,18 +1588,20 @@ function ScheduleSection({ data, currentUser, runAction }: { data: AdminData; cu
         <div className="relative grid gap-6">
           <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
             <div className="flex min-w-0 items-start gap-4">
-              <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-white/10 text-[#5eead4] ring-1 ring-white/15 sm:size-14">
+              <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-white/10 text-brand-highlight ring-1 ring-white/15 sm:size-14">
                 <CalendarDays className="size-6" aria-hidden />
               </span>
               <div>
-                <p className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-[#8ff3e7]">Game operations</p>
-                <h2 className="mt-2 text-2xl font-extrabold tracking-[-0.035em] sm:text-3xl">RAMP schedule</h2>
+                <p className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-brand-highlight-soft">Game operations</p>
+                <h2 className="mt-2 text-2xl font-extrabold tracking-[-0.035em] sm:text-3xl">{usesRefBuddySchedule ? "League schedule" : "RAMP schedule"}</h2>
                 <p className="mt-2 max-w-3xl text-sm font-medium leading-6 text-white/65 sm:text-base">
-                  League games are imported into League Hub every six hours. Missing or unexpectedly replaced RAMP records are reconciled safely.
+                  {usesRefBuddySchedule
+                    ? "This workspace displays verified game schedules from Ref Buddy."
+                    : "League games are imported into League Hub every six hours. Missing or unexpectedly replaced RAMP records are reconciled safely."}
                 </p>
               </div>
             </div>
-            {canManage && (
+            {canManageRamp && (
               <Button
                 type="button"
                 variant="secondary"
@@ -1412,12 +1614,14 @@ function ScheduleSection({ data, currentUser, runAction }: { data: AdminData; cu
               </Button>
             )}
           </div>
-          <dl className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+          <dl className={`grid grid-cols-2 gap-2.5 ${usesRefBuddySchedule ? "" : "lg:grid-cols-4"}`}>
             {[
               { label: "Upcoming", value: upcoming.length },
               { label: "Final results", value: results.length },
-              { label: "Team feeds", value: sync?.teamFeedsTotal ?? 0 },
-              { label: "Recreated matched", value: sync?.replaced ?? 0 }
+              ...usesRefBuddySchedule ? [] : [
+                { label: "Team feeds", value: sync?.teamFeedsTotal ?? 0 },
+                { label: "Recreated matched", value: sync?.replaced ?? 0 }
+              ]
             ].map((metric) => (
               <div key={metric.label} className="rounded-2xl border border-white/10 bg-white/[0.07] px-4 py-3">
                 <dt className="text-[10px] font-extrabold uppercase tracking-[0.13em] text-white/50">{metric.label}</dt>
@@ -1455,7 +1659,9 @@ function ScheduleSection({ data, currentUser, runAction }: { data: AdminData; cu
               <WorkspaceEmptyState
                 icon={view === "upcoming" ? CalendarDays : Trophy}
                 title={view === "upcoming" ? "No upcoming games published" : "No final results yet"}
-                description="The next healthy RAMP sync will add games here automatically."
+                description={usesRefBuddySchedule
+                  ? "Games appear here when they are published by the schedule feed."
+                  : "The next healthy RAMP sync will add games here automatically."}
               />
             )}
           </div>
@@ -1468,22 +1674,36 @@ function ScheduleSection({ data, currentUser, runAction }: { data: AdminData; cu
                 <p className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-muted">Import health</p>
                 <h3 className="mt-2 text-lg font-extrabold text-ink">Latest sync</h3>
               </div>
-              <Badge tone={syncTone}>{sync?.status ?? (integration ? "Waiting" : "Not configured")}</Badge>
+              <Badge tone={syncTone}>{sync?.status ?? (integration || data.selectedOrg?.refBuddyScheduleIntegration?.enabled ? "Waiting" : "Not configured")}</Badge>
             </div>
             <p className="mt-4 text-sm font-medium leading-6 text-muted">
-              {sync?.message ?? (integration ? "The first schedule sync has not run yet." : "Configure the official JPHL schedule source to begin importing games.")}
+              {sync?.message ?? (usesRefBuddySchedule
+                ? "A verified schedule update has not been published yet."
+                : integration ? "The first schedule sync has not run yet." : "Configure the official JPHL schedule source to begin importing games.")}
             </p>
             <dl className="mt-5 grid gap-3 border-t border-line/80 pt-5">
-              <InfoRow label="Last success" value={dateTimeLabel(sync?.lastSuccessAt)} />
-              <InfoRow label="Season synced" value={sync?.sourceSeasonId ?? integration?.seasonId ?? "—"} />
-              <InfoRow label="Season discovery" value={sync?.seasonDiscoveryStatus ?? (integration?.autoDiscoverSeason ? "Waiting" : "Manual")} />
-              <InfoRow label="Feeds succeeded" value={`${sync?.teamFeedsSucceeded ?? 0} / ${sync?.teamFeedsTotal ?? 0}`} />
-              <InfoRow label="Games received" value={String(sync?.eventCount ?? 0)} />
-              <InfoRow label="Missing preserved" value={sync?.removalsSkipped ? "Yes — safety guard active" : "No"} />
+              {usesRefBuddySchedule ? (
+                <>
+                  <InfoRow label="Source" value="Ref Buddy" />
+                  <InfoRow label="Last attempt" value={dateTimeLabel(sync?.lastAttemptAt)} />
+                  <InfoRow label="Last published" value={dateTimeLabel(sync?.lastSuccessAt)} />
+                  <InfoRow label="Source as of" value={dateTimeLabel(sync?.sourceAsOf)} />
+                  <InfoRow label="Games in last update" value={sync?.eventCount == null ? "—" : String(sync.eventCount)} />
+                </>
+              ) : (
+                <>
+                  <InfoRow label="Last success" value={dateTimeLabel(sync?.lastSuccessAt)} />
+                  <InfoRow label="Season synced" value={sync?.sourceSeasonId ?? integration?.seasonId ?? "—"} />
+                  <InfoRow label="Season discovery" value={sync?.seasonDiscoveryStatus ?? (integration?.autoDiscoverSeason ? "Waiting" : "Manual")} />
+                  <InfoRow label="Feeds succeeded" value={`${sync?.teamFeedsSucceeded ?? 0} / ${sync?.teamFeedsTotal ?? 0}`} />
+                  <InfoRow label="Games received" value={String(sync?.eventCount ?? 0)} />
+                  <InfoRow label="Missing preserved" value={sync?.removalsSkipped ? "Yes — safety guard active" : "No"} />
+                </>
+              )}
             </dl>
           </Card>
 
-          {canManage && (
+          {canManageRamp && (
             <details className="rounded-2xl border border-line/80 bg-panel shadow-card">
               <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 px-5 text-sm font-extrabold text-ink focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-teal/15">
                 RAMP source settings
@@ -2361,7 +2581,7 @@ function StructureSection({ data, currentUser, runAction }: { data: AdminData; c
           <div className="relative flex flex-col gap-6 xl:flex-row xl:items-start xl:justify-between">
             <div className="max-w-2xl">
               <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.07] px-3 py-1.5 text-xs font-bold text-white/75">
-                <Network className="size-3.5 text-[#5eead4]" aria-hidden /> Connected organization
+                <Network className="size-3.5 text-brand-highlight" aria-hidden /> Connected organization
               </span>
               <h2 id="structure-workspace-title" className="mt-5 text-3xl font-extrabold tracking-[-0.04em] sm:text-4xl">
                 Organization structure
@@ -2452,7 +2672,7 @@ function StructureAddButton({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border px-4 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#5eead4]/40 disabled:cursor-not-allowed disabled:opacity-45 ${
+      className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border px-4 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-highlight/40 disabled:cursor-not-allowed disabled:opacity-45 ${
         primary
           ? "border-[#5eead4]/40 bg-[#5eead4] text-navy hover:bg-[#8ff3e7]"
           : "border-white/15 bg-white/[0.08] text-white hover:border-white/25 hover:bg-white/[0.13]"
@@ -2467,7 +2687,7 @@ function StructureAddButton({
 function StructureMetric({ label, value, icon: Icon }: { label: string; value: number; icon: React.ComponentType<{ className?: string }> }) {
   return (
     <div className="flex min-w-0 items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.07] px-3 py-3 sm:px-4">
-      <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-white/10 text-[#8ff3e7]">
+      <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-white/10 text-brand-highlight-soft">
         <Icon className="size-4" aria-hidden />
       </span>
       <span className="min-w-0">
@@ -2568,13 +2788,13 @@ function StructureMap({
               <button
                 type="button"
                 onClick={() => onSelect({ type: "league", league })}
-                className="group flex min-h-12 min-w-0 items-center gap-3 rounded-xl text-left focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#5eead4]/45"
+                className="group flex min-h-12 min-w-0 items-center gap-3 rounded-xl text-left focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-highlight/45"
                 aria-label={`Open ${league.name} league details`}
               >
                 <StructureEntityLogo name={league.name} imageUrl={league.logoUrl} icon={Trophy} level="league" />
                 <span className="min-w-0">
                   <span className="block text-[10px] font-extrabold uppercase tracking-[0.16em] text-white/55">League</span>
-                  <span className="mt-1 block truncate text-xl font-extrabold tracking-[-0.025em] group-hover:text-[#8ff3e7] sm:text-2xl">{league.name}</span>
+                  <span className="mt-1 block truncate text-xl font-extrabold tracking-[-0.025em] group-hover:text-brand-highlight-soft sm:text-2xl">{league.name}</span>
                 </span>
               </button>
               <div className="flex flex-wrap items-center gap-2">
@@ -2583,11 +2803,11 @@ function StructureMap({
                   {hasQuery && hubs.length !== totalHubs ? `${hubs.length} of ${pluralize(totalHubs, "hub")}` : pluralize(totalHubs, "hub")}
                 </span>
                 <span className="rounded-full border border-white/15 bg-white/[0.08] px-3 py-1.5 text-xs font-bold text-white/80">{pluralize(totalTeams, "team")}</span>
-                <span className="rounded-full border border-[#5eead4]/25 bg-[#5eead4]/10 px-3 py-1.5 text-xs font-bold text-[#8ff3e7]">{pluralize(totalPeople, "person", "people")}</span>
+                <span className="rounded-full border border-[#5eead4]/25 bg-[#5eead4]/10 px-3 py-1.5 text-xs font-bold text-brand-highlight-soft">{pluralize(totalPeople, "person", "people")}</span>
                 <button
                   type="button"
                   onClick={() => onAddHub(league.id)}
-                  className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.08] px-3 text-xs font-bold text-white transition-colors hover:border-white/25 hover:bg-white/[0.13] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#5eead4]/40"
+                  className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.08] px-3 text-xs font-bold text-white transition-colors hover:border-white/25 hover:bg-white/[0.13] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-highlight/40"
                 >
                   <Plus className="size-3.5" aria-hidden /> Add hub
                 </button>

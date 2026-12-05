@@ -1,5 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const { createHash } = require("node:crypto");
 
 const {
   announcementBatchIdempotencyKey,
@@ -16,6 +17,7 @@ test("normalizes valid announcement recipients and rejects malformed addresses",
 
 test("builds an escaped announcement email with a direct app link", () => {
   const message = buildAnnouncementEmail({
+    orgId: "jphl",
     recipientName: "<Coach>",
     organizationName: "JPHL & Friends",
     title: "Practice <Update>",
@@ -33,6 +35,40 @@ test("builds an escaped announcement email with a direct app link", () => {
   assert.match(message.html, /JPHL &amp; Friends/);
   assert.match(message.html, /Ice time moved\.<br>Bring both jerseys\./);
   assert.doesNotMatch(message.html, /<Coach>/);
+  // Fingerprint the full subject, text and HTML from the original template.
+  assert.equal(
+    createHash("sha256").update(JSON.stringify(message)).digest("hex"),
+    "d1b19d0ea21153a641ecd9f72f54fbd2c9742d1ce0ac58282acb9d0edf8c1f00",
+  );
+});
+
+test("links branded announcements to the exact league and encodes their IDs", () => {
+  const input = {
+    organizationName: "Caller-supplied text",
+    title: "Season plans",
+    body: "",
+    authorName: "",
+    scope: "league",
+    announcementId: "id/with space?x=1",
+    isPinned: false,
+  };
+
+  for (const [slug, name] of [["hsl", "HSL Portal"], ["fsl", "FSL Portal"]]) {
+    const url = `https://${slug}.leaguehub.ca/app/announcements/id%2Fwith%20space%3Fx%3D1`;
+    const email = buildAnnouncementEmail({...input, orgId: `silent-ice-${slug}`});
+    assert.ok(email.text.includes(`Open announcement: ${url}`));
+    assert.ok(email.html.includes(`href="${url}"`));
+    assert.ok(email.html.includes(`Open announcement in ${name}`));
+    assert.doesNotMatch(email.text, /continue in the app|https:\/\/leaguehub\.ca/);
+  }
+
+  const unknown = buildAnnouncementEmail({
+    ...input,
+    orgId: "silent-ice-fsl-copy",
+    organizationName: "FSL Portal",
+  });
+  assert.match(unknown.text, /https:\/\/leaguehub\.ca\/app\/announcements\//);
+  assert.doesNotMatch(unknown.html, /hsl\.leaguehub\.ca|fsl\.leaguehub\.ca/);
 });
 
 test("uses a stable batch idempotency key independent of recipient order", () => {

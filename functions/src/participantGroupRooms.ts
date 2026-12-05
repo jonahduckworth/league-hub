@@ -1,6 +1,7 @@
 import * as admin from "firebase-admin";
 import {CallableRequest, HttpsError, onCall} from "firebase-functions/v2/https";
 import {db} from "./helpers";
+import {PortalActorScope, portalActorData, portalActorScope} from "./portalActor";
 import {
   canManageParticipantGroups,
   isParticipantGroupRoom,
@@ -76,18 +77,16 @@ function participantIds(
 function assertActorCanManage(
   snapshot: FirebaseFirestore.DocumentSnapshot,
   orgId: string,
+  scope: PortalActorScope,
 ): FirebaseFirestore.DocumentData {
-  const actor = snapshot.data();
-  if (!snapshot.exists || !canManageParticipantGroups(
-    {...actor, id: snapshot.id},
-    orgId,
-  )) {
+  const actor = portalActorData(scope, snapshot);
+  if (!canManageParticipantGroups(actor, orgId)) {
     throw new HttpsError(
       "permission-denied",
       "Only a Platform Owner or organization Admin can manage Group Chats.",
     );
   }
-  return actor ?? {};
+  return actor;
 }
 
 function assertOrganizationExists(
@@ -117,11 +116,12 @@ function assertValidParticipantSnapshots(
 export const adminCreateParticipantGroupRoom = onCall(
   runtime,
   async (request: CallableRequest) => {
-    const userId = request.auth?.uid;
-    if (!userId) throw new HttpsError("unauthenticated", "Sign in is required.");
+    if (!request.auth?.uid) throw new HttpsError("unauthenticated", "Sign in is required.");
     const data = requestData(request);
     assertSupportedFields(data, ["orgId", "name", "participantIds"]);
     const orgId = requiredString(data.orgId, "orgId");
+    const actorScope = portalActorScope(request.auth, orgId);
+    const userId = actorScope.profileId;
     const name = requiredString(data.name, "name", 120);
     const ids = participantIds(data.participantIds, "participantIds");
     const organizationRef = db.collection("organizations").doc(orgId);
@@ -146,7 +146,7 @@ export const adminCreateParticipantGroupRoom = onCall(
       if (!actorSnapshot) {
         throw new HttpsError("permission-denied", "No user profile exists.");
       }
-      const actor = assertActorCanManage(actorSnapshot, orgId);
+      const actor = assertActorCanManage(actorSnapshot, orgId, actorScope);
       if (actor.orgId === orgId && !sortedIds.includes(userId)) {
         throw new HttpsError(
           "invalid-argument",
@@ -203,13 +203,14 @@ export const adminCreateParticipantGroupRoom = onCall(
 export const adminUpdateParticipantGroupRoomMembers = onCall(
   runtime,
   async (request: CallableRequest) => {
-    const userId = request.auth?.uid;
-    if (!userId) throw new HttpsError("unauthenticated", "Sign in is required.");
+    if (!request.auth?.uid) throw new HttpsError("unauthenticated", "Sign in is required.");
     const data = requestData(request);
     assertSupportedFields(data, [
       "orgId", "roomId", "expectedParticipantIds", "participantIds",
     ]);
     const orgId = requiredString(data.orgId, "orgId");
+    const actorScope = portalActorScope(request.auth, orgId);
+    const userId = actorScope.profileId;
     const roomId = requiredString(data.roomId, "roomId");
     const expectedIds = participantIds(
       data.expectedParticipantIds,
@@ -243,7 +244,7 @@ export const adminUpdateParticipantGroupRoomMembers = onCall(
       if (!actorSnapshot) {
         throw new HttpsError("permission-denied", "No user profile exists.");
       }
-      const actor = assertActorCanManage(actorSnapshot, orgId);
+      const actor = assertActorCanManage(actorSnapshot, orgId, actorScope);
       const requestedSnapshots = sortedIds
         .map((id) => snapshotsById.get(id))
         .filter((snapshot): snapshot is FirebaseFirestore.DocumentSnapshot =>
