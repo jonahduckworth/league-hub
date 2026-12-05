@@ -139,9 +139,11 @@ jobs:
               exit 1
             fi
           done
-          printf 'PORTAL_SHARED_ACCOUNTS_ENABLED=%s\nPORTAL_LEGACY_INVITATION_LINKS_ENABLED=%s\n' \
-            "$PORTAL_SHARED_ACCOUNTS_ENABLED" "$PORTAL_LEGACY_INVITATION_LINKS_ENABLED" \
-            > functions/.env.jdb-league-hub
+          {
+            printf 'PORTAL_SHARED_ACCOUNTS_ENABLED=%s\n' "$PORTAL_SHARED_ACCOUNTS_ENABLED"
+            printf 'PORTAL_LEGACY_INVITATION_LINKS_ENABLED=%s\n' "$PORTAL_LEGACY_INVITATION_LINKS_ENABLED"
+            printf '%s\n' 'PORTAL_AUTH_SERVICE_ACCOUNT=league-hub-portal-auth@jdb-league-hub.iam.gserviceaccount.com'
+          } > functions/.env.jdb-league-hub
           force_args=()
           if [ "$FORCE_DEPLOY" = "true" ]; then
             force_args+=(--force)
