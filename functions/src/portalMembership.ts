@@ -1,6 +1,6 @@
 import {getAuth, UserRecord} from "firebase-admin/auth";
 import {FieldValue, Timestamp} from "firebase-admin/firestore";
-import {defineBoolean} from "firebase-functions/params";
+import {defineBoolean, defineString} from "firebase-functions/params";
 import {CallableRequest, HttpsError, onCall} from "firebase-functions/v2/https";
 import {isMissingAuthUserError} from "./accountDeletionLogic";
 import {db} from "./helpers";
@@ -14,6 +14,10 @@ import {refBuddyPortalOrganizations} from "./schedule/refBuddyPortalScope";
 
 const sharedAccounts = defineBoolean("PORTAL_SHARED_ACCOUNTS_ENABLED", {default: false});
 const runtime = {region: "us-central1" as const};
+const portalAuthServiceAccount = defineString("PORTAL_AUTH_SERVICE_ACCOUNT", {
+  default: "league-hub-portal-auth@jdb-league-hub.iam.gserviceaccount.com",
+});
+const signingRuntime = {...runtime, serviceAccount: portalAuthServiceAccount};
 const validId = /^[A-Za-z0-9_-]{1,128}$/;
 const portalRoles = ["superAdmin", "managerAdmin", "staff"];
 
@@ -151,7 +155,7 @@ export const ensurePortalAccountSignup = onCall(runtime, (request) => {
   return {};
 });
 
-export const openPortalSession = onCall(runtime, async (request) => {
+export const openPortalSession = onCall(signingRuntime, async (request) => {
   const identity = await currentIdentity(request);
   const orgId = inputId(request.data?.orgId);
   if (!isPortalOrgId(orgId)) return denyPortal();
@@ -266,7 +270,7 @@ export async function acceptMembership(input: InviteAcceptance): Promise<void> {
   });
 }
 
-export const acceptPortalMembership = onCall(runtime, async (request) => {
+export const acceptPortalMembership = onCall(signingRuntime, async (request) => {
   const identity = await currentIdentity(request);
   const token = normalizeInvitationToken(request.data?.token);
   if (!token) return denyInvitation();

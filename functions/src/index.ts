@@ -51,7 +51,6 @@ export {
   adminUpdateScheduleIntegration,
 } from "./admin";
 export { syncRampSchedules } from "./schedule/rampSync";
-export { syncRefBuddyPortalSchedules } from "./schedule/refBuddyScheduleSync";
 export { submitLandingContact } from "./landingContact";
 export { deleteOwnAccount } from "./accountDeletion";
 export { onMessageReportCreated } from "./messageReports";

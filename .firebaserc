@@ -10,12 +10,6 @@
         ],
         "marketing": [
           "league-hub-marketing"
-        ],
-        "hsl-portal": [
-          "league-hub-hsl-portal"
-        ],
-        "fsl-portal": [
-          "league-hub-fsl-portal"
         ]
       },
       "storage": {

@@ -1,6 +1,6 @@
 import * as admin from "firebase-admin";
 import {logger} from "firebase-functions";
-import {defineSecret} from "firebase-functions/params";
+import {defineBoolean, defineSecret} from "firebase-functions/params";
 import {onDocumentCreated as onFirestoreCreated} from "firebase-functions/v2/firestore";
 import { db, sendNotification } from "../helpers";
 import {
@@ -16,6 +16,7 @@ import {
 import {portalSharedAccountsEnabled} from "../portalMembership";
 
 const RESEND_API_KEY = defineSecret("RESEND_API_KEY");
+const legacyInvitationLinks = defineBoolean("PORTAL_LEGACY_INVITATION_LINKS_ENABLED", {default: false});
 const invitationSender = "League Hub <no-reply@leaguehub.ca>";
 
 function stringValue(value: unknown): string {
@@ -289,7 +290,7 @@ export const onInvitationEmailCreated = onFirestoreCreated(
       "your organization";
     const message = buildInvitationEmail({
       orgId: event.params.orgId,
-      sharedAccountsEnabled: portalSharedAccountsEnabled(),
+      sharedAccountsEnabled: portalSharedAccountsEnabled() && legacyInvitationLinks.value(),
       recipientName: stringValue(invitation.displayName) || null,
       organizationName,
       role: stringValue(invitation.role),

@@ -29,9 +29,9 @@ The two branded organizations, corresponding league records, mobile Firebase reg
 
 Each person has one Firebase Auth identity. The installed JPHL app continues to read the original profile. HSL/FSL sign in with the same email and password, then open a session bound to the role and teams assigned in that league. A league invite adds the scoped profile. It does not transfer a user's existing JPHL profile. Signing in on a second app or web origin may still be required.
 
-The invite recipient can sign in and redeem the code at the branded portal. Once shared accounts are enabled, JPHL invitation emails include a central portal link for users with an existing account. That form creates the legacy profile for the same Firebase UID so the installed JPHL app can find it. First-time JPHL users continue to create their account in the installed app.
+The invite recipient can sign in and redeem the code at the branded portal. Keep `PORTAL_LEGACY_INVITATION_LINKS_ENABLED` false for the initial HSL/FSL pilot so JPHL invitation emails retain their existing flow. Enabling that separate setting adds the central portal link for members with an existing account. That form creates the legacy profile for the same Firebase UID. First-time JPHL users continue to create their account in the installed app.
 
-The shared-account callables require `PORTAL_SHARED_ACCOUNTS_ENABLED`, which defaults to false. Before activation, deploy and verify the matching rules, account deletion, and tenant-aware callable authorization. Verify that the function runtime can mint Firebase custom tokens for the existing project, that both HSL/FSL portal org records match their brands, and that there are no conflicting branded legacy profiles. Activate only for the approved pilot once the web clients and signed test apps are ready. Exercise different roles in each league, concurrent app sessions, and league-specific push delivery. To suspend a league membership, disable its scoped profile so existing tokens lose access to that league. Access to the other leagues is evaluated separately.
+The shared-account callables require `PORTAL_SHARED_ACCOUNTS_ENABLED`, which defaults to false. The Functions workflow reads that GitHub repository variable and writes it to the Firebase project environment on deployment. Before activation, deploy and verify the matching rules, account deletion, and tenant-aware callable authorization. The two callables that mint scoped tokens run as the dedicated `league-hub-portal-auth` service account. Its runtime needs Firebase Auth read access, Firestore access, and `iam.serviceAccounts.signBlob` on its own account. Verify both HSL/FSL portal org records and check for conflicting branded legacy profiles. Once the web clients and signed test apps are ready, set the flag to true and redeploy `ensurePortalAccountSignup`, `openPortalSession`, and `acceptPortalMembership` from `main`. To stop enrollment and token issuance, set the flag to false and redeploy the same three callables. Disable an affected scoped profile to revoke that league's access for already issued tokens.
 
 Account deletion removes the shared login and its league profiles. The release adds a Firestore TTL policy to clear expired private deletion records. Verify the policy is active and use a dedicated test identity to check deletion across multiple leagues.
 
@@ -43,17 +43,17 @@ The two branding builds share the Next.js admin code. Branded output uses a fixe
 npm --prefix apps/admin ci
 ./scripts/prepare-portal-hosting.sh fsl
 ./scripts/prepare-portal-hosting.sh hsl
-firebase deploy --project jdb-league-hub --only hosting:fsl-portal,hosting:hsl-portal
+firebase deploy --project jdb-league-hub --config firebase.portals.json --only hosting:league-hub-fsl-portal,hosting:league-hub-hsl-portal
 ```
 
 Verify the title, sign-in page, and Apple app association independently on each domain. The dedicated Firebase origins are `league-hub-fsl-portal.web.app` and `league-hub-hsl-portal.web.app`. For a Hosting rollback, select the prior live release on the affected branded site. The existing `admin` and `marketing` targets are separate releases.
 
 ## Schedule readiness and safety
 
-The League Hub consumer only recognizes `silent-ice-hsl` and `silent-ice-fsl`. The master `REF_BUDDY_PORTAL_SCHEDULE_ENABLED` setting defaults to false. Each organization also requires explicit enablement and reviewed season, team and division mappings. The Ref Buddy server export provides schedule fields only. Referee or assignment information stays in Ref Buddy.
+The schedule connector is a separate rollout. Its proposed League Hub consumer recognizes `silent-ice-hsl` and `silent-ice-fsl`. Each organization requires explicit enablement and reviewed season, team and division mappings. The Ref Buddy server export provides schedule fields only. Referee or assignment information stays in Ref Buddy.
 
 Keep the new imports off until the Ref Buddy export is deployed and fresh coverage is verified for the exact league, season and divisions. Verify official schedule counts, known postponed and cancelled games, timezone, venue and team mappings, available results, and complete responses. The first importer publishes an approved window of up to 400 games atomically. Choose and verify a bounded window within this limit. Save the last good publication on missing or stale input. The importer pins IANA timezone rules so that Alberta's and Manitoba's November 2026 changes apply consistently across Node hosts. Confirm the operator dashboard reports the provider and freshness. Roll back by disabling the affected organization's import, which leaves the last good schedule visible.
 
-Keep the integration PR in review until release scope is verified. Merging the current integration branch automatically schedules the existing shared Firebase deploy, including all Functions for the timezone dependency, and the central Hosting targets. The dedicated portal deployment above is independent.
+The portal sign-in release deploys the listed Functions and shared rules, then the central admin web app. Use the separate Hosting configuration for the branded portals. Schedule connector rollout can add its runtime dependency and scheduler once the upstream service and the project secret are available.
 
 JPHL continues to use RAMP. A later JPHL switch requires comparison of both feeds, installed-client verification, preservation of existing result history, and a separate pilot and rollback plan.
