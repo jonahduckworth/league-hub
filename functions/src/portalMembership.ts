@@ -116,7 +116,8 @@ export function portalAccountOperation(uid: string): FirebaseFirestore.DocumentR
 }
 
 export function accountDeletionPending(operation: FirebaseFirestore.DocumentSnapshot, now: Date): boolean {
-  return dateMs(operation.get("lockUntil")) > now.getTime();
+  return operation.get("credentialDeletionPending") !== undefined ||
+    dateMs(operation.get("lockUntil")) > now.getTime();
 }
 
 export function credentialTimeForPortalSession(token: NonNullable<CallableRequest["auth"]>["token"]): number {

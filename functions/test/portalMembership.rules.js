@@ -5,7 +5,8 @@ if (!process.env.FIRESTORE_EMULATOR_HOST) throw new Error("The Firestore emulato
 process.env.GCLOUD_PROJECT = "demo-league-hub-membership-rules";
 process.env.FIREBASE_CONFIG = JSON.stringify({projectId: process.env.GCLOUD_PROJECT});
 const {db} = require("../lib/helpers");
-const {acceptMembership, ensurePortalAccountSignup, openPortalSession, portalAccountOperation} = require("../lib/portalMembership");
+const {accountDeletionPending, acceptMembership, ensurePortalAccountSignup, openPortalSession, portalAccountOperation} = require("../lib/portalMembership");
+const {completeAccountCredentialDeletion, recordAccountCredentialDeletion} = require("../lib/accountDeletion");
 const {portalProfileId} = require("../lib/portalActor");
 
 const canonicalUid = "shared-league-staff";
@@ -89,6 +90,8 @@ test("one authenticated identity accepts league-specific roles and keeps the JPH
   await assert.rejects(acceptMembership(elevation), {code: "permission-denied"});
   await portalAccountOperation(canonicalUid).set({lockUntil: future});
   await assert.rejects(acceptMembership(female), {code: "failed-precondition"});
+  await portalAccountOperation(canonicalUid).set({credentialDeletionPending: future});
+  await assert.rejects(acceptMembership(female), {code: "failed-precondition"});
   await portalAccountOperation(canonicalUid).set({lockUntil: Timestamp.fromMillis(now.getTime() - 1)});
   await acceptMembership(female);
 });
@@ -96,4 +99,52 @@ test("one authenticated identity accepts league-specific roles and keeps the JPH
 test("portal signup and session callables are disabled unless explicitly enabled", async () => {
   await assert.rejects(ensurePortalAccountSignup.run({data: {orgId: hsl}}), {code: "failed-precondition"});
   await assert.rejects(openPortalSession.run({data: {orgId: hsl}}), {code: "failed-precondition"});
+});
+
+
+test("credential deletion recovers after an interrupted Auth request and ignores duplicate deliveries", async () => {
+  const uid = "pending-credential-deletion";
+  const operation = portalAccountOperation(uid);
+  const primary = db.doc(`users/${uid}`);
+  const secondary = db.doc(`users/${portalProfileId(uid, hsl)}`);
+  const unrelated = db.doc("users/unrelated-credential");
+  const lease = Timestamp.fromMillis(Date.now() + 60_000);
+  const stale = Timestamp.fromMillis(lease.toMillis() - 1);
+  await db.batch()
+    .set(operation, {lockUntil: lease})
+    .set(primary, {id: uid, orgId: jphl})
+    .set(secondary, {id: secondary.id, orgId: hsl, portalIdentityUid: uid})
+    .set(unrelated, {id: unrelated.id, orgId: fsl})
+    .commit();
+
+  await assert.rejects(recordAccountCredentialDeletion(operation, stale, [primary, secondary]), {code: "deadline-exceeded"});
+  assert.equal((await primary.get()).exists, true);
+  await recordAccountCredentialDeletion(operation, lease, [primary, secondary]);
+  assert.equal((await primary.get()).exists, false);
+  assert.equal((await secondary.get()).exists, false);
+  assert.equal((await unrelated.get()).exists, true);
+
+  const attempts = [];
+  const deleteAuthUser = async (targetUid) => {
+    attempts.push(targetUid);
+    // A lost response may mean Firebase deleted the credential before this
+    // invocation was interrupted. The subsequent retry must still finalize.
+    const code = attempts.length === 1 ? "app/network-error" : "auth/user-not-found";
+    throw Object.assign(new Error(code), {code});
+  };
+  await completeAccountCredentialDeletion(operation, stale, deleteAuthUser);
+  assert.deepEqual(attempts, []);
+  await assert.rejects(completeAccountCredentialDeletion(operation, lease, deleteAuthUser), {code: "app/network-error"});
+  const pending = await operation.get();
+  assert.deepEqual(pending.data(), {credentialDeletionPending: lease});
+  assert.equal(accountDeletionPending(pending, new Date(lease.toMillis() + 60_000)), true);
+
+  await completeAccountCredentialDeletion(operation, lease, deleteAuthUser);
+  const final = await operation.get();
+  assert.equal(final.get("credentialDeletionPending"), undefined);
+  assert.equal(accountDeletionPending(final, new Date(Date.now() + 60 * 60 * 1000)), true);
+  assert.equal(accountDeletionPending(final, new Date(Date.now() + 66 * 60 * 1000)), false);
+  await completeAccountCredentialDeletion(operation, lease, deleteAuthUser);
+  assert.deepEqual(attempts, [uid, uid]);
+  assert.deepEqual((await operation.get()).data(), final.data());
 });

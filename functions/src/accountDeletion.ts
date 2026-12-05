@@ -1,5 +1,6 @@
 import * as admin from "firebase-admin";
-import {FieldValue, Timestamp} from "firebase-admin/firestore";
+import {DocumentReference, FieldValue, Timestamp} from "firebase-admin/firestore";
+import {onDocumentWritten} from "firebase-functions/v2/firestore";
 import {CallableOptions, HttpsError, onCall} from "firebase-functions/v2/https";
 import {
   accountAvatarPath,
@@ -154,6 +155,57 @@ async function removeOrganizationIdentity(userId: string, orgId: string): Promis
   if (failure) throw failure.error;
 }
 
+export async function recordAccountCredentialDeletion(
+  operation: DocumentReference,
+  lease: Timestamp,
+  memberReferences: readonly DocumentReference[],
+): Promise<void> {
+  await db.runTransaction(async (transaction) => {
+    const current = (await transaction.get(operation)).get("lockUntil");
+    if (!(current instanceof Timestamp) || !current.isEqual(lease) || current.toMillis() <= Date.now()) {
+      throw new HttpsError("deadline-exceeded", "Account deletion took too long. Please try again.");
+    }
+    for (const reference of memberReferences) transaction.delete(reference);
+    // Pending work has no TTL deadline. A failed or interrupted Auth request must
+    // never let a still-valid credential restore any of the deleted profiles.
+    transaction.set(operation, {credentialDeletionPending: lease});
+  });
+}
+
+export async function completeAccountCredentialDeletion(
+  operation: DocumentReference,
+  marker: Timestamp,
+  deleteAuthUser = (uid: string) => admin.auth().deleteUser(uid),
+): Promise<void> {
+  const pending = (await operation.get()).get("credentialDeletionPending");
+  if (!(pending instanceof Timestamp) || !pending.isEqual(marker)) return;
+
+  try {
+    await deleteAuthUser(operation.id);
+  } catch (error) {
+    if (!isMissingAuthUserError(error)) throw error;
+  }
+
+  await db.runTransaction(async (transaction) => {
+    const current = (await transaction.get(operation)).get("credentialDeletionPending");
+    if (!(current instanceof Timestamp) || !current.isEqual(marker)) return;
+    // Previously issued ID tokens can remain valid after credential deletion.
+    transaction.set(operation, {lockUntil: Timestamp.fromMillis(Date.now() + deletedCredentialLockMs)});
+  });
+}
+
+export const onAccountCredentialDeletionPending = onDocumentWritten({
+  document: "_portalAccountOperations/{userId}",
+  region: "us-central1",
+  retry: true,
+}, async (event) => {
+  const operation = event.data?.after;
+  const marker = operation?.get("credentialDeletionPending");
+  if (operation && marker instanceof Timestamp) {
+    await completeAccountCredentialDeletion(operation.ref, marker);
+  }
+});
+
 export const deleteOwnAccount = onCall(runtime, async (request) => {
   const userId = request.auth?.uid;
   if (!userId) {
@@ -239,9 +291,7 @@ export const deleteOwnAccount = onCall(runtime, async (request) => {
       }
       if (member.orgId) await removeOrganizationIdentity(member.id, member.orgId);
     }
-    if (Timestamp.now().toMillis() >= lockUntil.toMillis()) {
-      throw new HttpsError("deadline-exceeded", "Account deletion took too long. Please try again.");
-    }
+    await recordAccountCredentialDeletion(operation, lockUntil, profiles.map((member) => member.ref));
   } catch (error) {
     // Cleanup is idempotent. Restore access if the credential has not been
     // removed so the person can retry any unfinished cleanup.
@@ -258,17 +308,8 @@ export const deleteOwnAccount = onCall(runtime, async (request) => {
     throw error;
   }
 
-  // Remove the one shared credential after all organization cleanup succeeds.
-  try {
-    await admin.auth().deleteUser(userId);
-  } catch (error) {
-    if (!isMissingAuthUserError(error)) throw error;
-  }
-  const batch = db.batch();
-  for (const member of profiles) batch.delete(member.ref);
-  // Previously issued ID tokens can remain valid until expiry. Keep direct
-  // legacy invite acceptance blocked until those tokens age out.
-  batch.set(operation, {lockUntil: Timestamp.fromMillis(Date.now() + deletedCredentialLockMs)});
-  await batch.commit();
+  // Finish inline for the usual response. The private marker also queues retry
+  // through Firestore if this invocation stops after committing profile cleanup.
+  await completeAccountCredentialDeletion(operation, lockUntil);
   return {ok: true};
 });

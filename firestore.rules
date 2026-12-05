@@ -532,7 +532,9 @@ service cloud.firestore {
 
     function legacyMembershipCreationUnlocked() {
       let operation = /databases/$(database)/documents/_portalAccountOperations/$(request.auth.uid);
-      return !exists(operation) || get(operation).data.lockUntil <= request.time;
+      return !exists(operation)
+        || (!('credentialDeletionPending' in get(operation).data)
+          && get(operation).data.lockUntil <= request.time);
     }
 
     function isValidInvitedUserCreate(userId) {

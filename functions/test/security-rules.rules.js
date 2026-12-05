@@ -2234,6 +2234,11 @@ test("direct legacy invite signup respects an existing private deletion lease", 
   const profile = user({id: uid, email, acceptedInvitationId: "jphl"});
   await assertFails(getDoc(doc(ctx, operationPath)));
   await assertFails(setDoc(doc(ctx, "users/" + uid), profile));
+  await seedFirestore([[operationPath, {credentialDeletionPending: past}]]);
+  await assertFails(setDoc(doc(ctx, "users/" + uid), profile));
+  await assertFails(setDoc(doc(ctx, operationPath), {lockUntil: past}));
+  const unauthenticated = testEnv.unauthenticatedContext().firestore();
+  await assertFails(setDoc(doc(unauthenticated, operationPath), {credentialDeletionPending: past}));
   await seedFirestore([[operationPath, {lockUntil: past}]]);
   await assertFails(setDoc(doc(ctx, "users/" + uid), {...profile, accountDeletionLockedUntil: future}));
   await assertSucceeds(setDoc(doc(ctx, "users/" + uid), profile));
