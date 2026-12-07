@@ -1,7 +1,5 @@
 {
-  "all": false,
-  "targets": [
-    "syncRefBuddyPortalSchedules"
-  ],
-  "reason": "Add the disabled-by-default schedule-only importer for the HSL and FSL portals."
+  "all": true,
+  "targets": [],
+  "reason": "The HSL/FSL schedule importer adds pinned timezone data to the shared Functions runtime."
 }
