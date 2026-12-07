@@ -1,10 +1,7 @@
 {
   "all": false,
   "targets": [
-    "acceptPortalMembership",
-    "deleteOwnAccount",
-    "onAccountCredentialDeletionPending",
-    "openPortalSession"
+    "syncRefBuddyPortalSchedules"
   ],
-  "reason": "Protect invitation redemption and complete shared account deletion after interrupted Firebase Auth or Firestore requests."
+  "reason": "Add the disabled-by-default schedule-only importer for the HSL and FSL portals."
 }
