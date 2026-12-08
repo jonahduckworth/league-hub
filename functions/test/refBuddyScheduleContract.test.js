@@ -33,7 +33,6 @@ function organization() {
       from: "2026-11-01T00:00:00Z",
       to: "2027-04-01T00:00:00Z",
       minimumGameCount: 1,
-      defaultDurationMinutes: 90,
       teamMappings: [
         {sourceTeamId: identifiers.away, leagueId: "hsl-league", hubId: "away-hub", teamId: "away-team"},
         {sourceTeamId: identifiers.home, leagueId: "hsl-league", hubId: "home-hub", teamId: "home-team"},
@@ -48,7 +47,13 @@ function snapshot(config) {
     scope: config.scope,
     complete: true,
     generatedAt: now.toISOString(),
-    sourceAsOf: "2026-11-29T17:31:02.123456Z",
+    sourceAsOf: "2026-11-29T17:53:02.123456Z",
+    readiness: {
+      contract: "refbuddy.silent-ice.portal-readiness.v1",
+      receiptSha256: "sha256:" + "a".repeat(64),
+      projectionSha256: "sha256:" + "b".repeat(64),
+      expiresAt: "2026-11-29T18:05:00Z",
+    },
     games: [{
       id: identifiers.game,
       homeTeamId: identifiers.home,
@@ -56,6 +61,9 @@ function snapshot(config) {
       homeTeamName: "Home Hockey",
       awayTeamName: "Away Hockey",
       startsAt: "2026-11-30T05:30:00Z",
+      endsAt: "2026-11-30T07:00:00Z",
+      startOffsetMinutes: -360,
+      endOffsetMinutes: -360,
       venue: "North Arena",
       timezone: "America/Edmonton",
       gameType: "regular",
@@ -130,6 +138,8 @@ test("uses the updated venue offsets for Manitoba as well as Alberta", () => {
   const config = readScheduleIntegration(organization(), "hsl");
   const input = snapshot(config);
   input.games[0].timezone = "America/Winnipeg";
+  input.games[0].startOffsetMinutes = -300;
+  input.games[0].endOffsetMinutes = -300;
   const {events: [game]} = prepareScheduleSnapshot(input, config, now);
   assert.equal(game.localDate, "2026-11-30");
   assert.equal(game.localStartTime, "00:30");
@@ -140,6 +150,14 @@ test("holds incomplete, stale, future, duplicate, differently scoped, unmapped o
   const config = readScheduleIntegration(organization(), "hsl");
   const invalid = [
     (value) => { value.complete = false; },
+    (value) => { delete value.readiness; },
+    (value) => { value.readiness.contract = "sync_run"; },
+    (value) => { value.readiness.receiptSha256 = "not-a-digest"; },
+    (value) => { value.readiness.projectionSha256 = "not-a-digest"; },
+    (value) => { value.readiness.expiresAt = "2026-11-29T17:59:00Z"; },
+    (value) => { delete value.games[0].endOffsetMinutes; },
+    (value) => { delete value.games[0].endsAt; },
+    (value) => { value.games[0].startOffsetMinutes = -800; },
     (value) => { value.sourceAsOf = "2026-11-29T14:00:00Z"; },
     (value) => { value.generatedAt = "2026-11-29T19:00:00Z"; },
     (value) => { value.scope = {...value.scope, brand: "fsl"}; },
@@ -192,4 +210,16 @@ test("permits 400 uniquely identified games and holds a wider window before any 
   assert.equal(prepareScheduleSnapshot(input, config, now).events.length, 400);
   input.games.push({...input.games[0], id: "00000000-0000-4000-8000-000000000401"});
   assert.throws(() => prepareScheduleSnapshot(input, config, now), /not qualified/);
+});
+
+test("uses separate attested offsets at both boundaries when an interval crosses a DST shift", () => {
+  const config = readScheduleIntegration(organization(), "hsl");
+  const input = snapshot(config);
+  input.games[0].startsAt = "2026-11-30T06:30:00Z";
+  input.games[0].endsAt = "2026-11-30T08:00:00Z";
+  input.games[0].startOffsetMinutes = -360;
+  input.games[0].endOffsetMinutes = -420;
+  const [game] = prepareScheduleSnapshot(input, config, now).events;
+  assert.equal(game.localStartTime, "00:30");
+  assert.equal(game.localEndTime, "01:00");
 });

@@ -1,10 +1,11 @@
 import { createHmac } from "node:crypto";
-import moment from "moment-timezone";
 
 export const refBuddyScheduleSchema = "refbuddy.league_hub.schedule.v1";
 export const refBuddyScheduleGameLimit = 400;
+const refBuddyReadinessContract = "refbuddy.silent-ice.portal-readiness.v1";
+const proofDigest = /^sha256:[0-9a-f]{64}$/;
+const readinessMaxAgeMs = 15 * 60 * 1000;
 const dayMs = 24 * 60 * 60 * 1000;
-const sourceMaxAgeMs = 2 * 60 * 60 * 1000;
 const snapshotMaxAgeMs = 5 * 60 * 1000;
 const clockSkewMs = 60 * 1000;
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -32,7 +33,6 @@ export type ScheduleIntegration = {
   scope: ScheduleScope;
   mappings: TeamMapping[];
   minimumGameCount: number;
-  defaultDurationMinutes: number;
 };
 
 export class ScheduleHold extends Error {}
@@ -137,7 +137,6 @@ export function readScheduleIntegration(
     },
     mappings,
     minimumGameCount: integer(config.minimumGameCount, 1, refBuddyScheduleGameLimit),
-    defaultDurationMinutes: integer(config.defaultDurationMinutes, 1, 240),
   };
 }
 
@@ -160,14 +159,12 @@ function sameScope(value: unknown, scope: ScheduleScope): boolean {
     candidate.teamIds.every((id, index) => id === scope.teamIds[index]);
 }
 
-function localDateAndTime(date: Date, timeZone: string): { date: string; time: string } {
-  // Use the locked IANA data across Node hosts. System ICU versions can
-  // disagree about the November 2026 Canadian time changes.
-  if (!moment.tz.zone(timeZone)) {
-    throw new ScheduleHold("Invalid event timezone.");
-  }
-  const local = moment.tz(date, timeZone);
-  return { date: local.format("YYYY-MM-DD"), time: local.format("HH:mm") };
+function localDateAndTime(date: Date, utcOffsetMinutes: unknown): { date: string; time: string } {
+  // The pinned Ref Buddy observer attests IANA offsets for the two exact
+  // canonical instants. Do not reinterpret them with the host ICU tzdb.
+  const offset = integer(utcOffsetMinutes, -720, 840);
+  const local = new Date(date.getTime() + offset * 60_000).toISOString();
+  return { date: local.slice(0, 10), time: local.slice(11, 16) };
 }
 
 function score(value: unknown): number | null {
@@ -183,10 +180,19 @@ export function prepareScheduleSnapshot(value: unknown, config: ScheduleIntegrat
   }
   const generatedAt = instant(snapshot.generatedAt);
   const sourceAsOf = instant(snapshot.sourceAsOf);
+  const readiness = object(snapshot.readiness);
+  const receiptSHA256 = requiredString(readiness.receiptSha256);
+  const projectionSHA256 = requiredString(readiness.projectionSha256);
+  const expiresAt = instant(readiness.expiresAt);
+  if (readiness.contract !== refBuddyReadinessContract || !proofDigest.test(receiptSHA256) ||
+      !proofDigest.test(projectionSHA256) || expiresAt <= now || expiresAt < generatedAt ||
+      expiresAt.getTime() - generatedAt.getTime() > readinessMaxAgeMs) {
+    throw new ScheduleHold("Ref Buddy private schedule readiness could not be verified.");
+  }
   if (Date.parse(config.scope.to) <= now.getTime() ||
       generatedAt.getTime() > now.getTime() + clockSkewMs ||
       generatedAt.getTime() < now.getTime() - snapshotMaxAgeMs ||
-      sourceAsOf > generatedAt || sourceAsOf.getTime() < now.getTime() - sourceMaxAgeMs) {
+      sourceAsOf > generatedAt || sourceAsOf.getTime() < now.getTime() - readinessMaxAgeMs) {
     throw new ScheduleHold("Ref Buddy schedule freshness could not be verified.");
   }
   const teams = new Map(config.mappings.map((mapping) => [mapping.sourceTeamId, mapping]));
@@ -203,9 +209,7 @@ export function prepareScheduleSnapshot(value: unknown, config: ScheduleIntegrat
     }
     seen.add(sourceGameId);
     const startsAt = instant(game.startsAt);
-    const endsAt = game.endsAt == null
-      ? new Date(startsAt.getTime() + config.defaultDurationMinutes * 60 * 1000)
-      : instant(game.endsAt);
+    const endsAt = instant(game.endsAt);
     if (startsAt.getTime() < Date.parse(config.scope.from) ||
         startsAt.getTime() >= Date.parse(config.scope.to) || endsAt <= startsAt ||
         endsAt.getTime() - startsAt.getTime() > dayMs) {
@@ -224,8 +228,15 @@ export function prepareScheduleSnapshot(value: unknown, config: ScheduleIntegrat
     const firstTeamName = requiredString(game.homeTeamName);
     const secondTeamName = requiredString(game.awayTeamName);
     const timezone = requiredString(game.timezone);
-    const localStart = localDateAndTime(startsAt, timezone);
-    const localEnd = localDateAndTime(endsAt, timezone);
+    // Validate the IANA name without using this process's timezone rules to
+    // derive an offset. The authorization record supplies the actual offsets.
+    try {
+      new Intl.DateTimeFormat("en", { timeZone: timezone });
+    } catch {
+      throw new ScheduleHold("Invalid event timezone.");
+    }
+    const localStart = localDateAndTime(startsAt, game.startOffsetMinutes);
+    const localEnd = localDateAndTime(endsAt, game.endOffsetMinutes);
     const isActive = lifecycle === "scheduled" || lifecycle === "final";
     return {
       id: `refbuddy-${sourceGameId}`,
@@ -257,5 +268,5 @@ export function prepareScheduleSnapshot(value: unknown, config: ScheduleIntegrat
       isActive,
     };
   });
-  return { events, sourceAsOf, generatedAt };
+  return { events, sourceAsOf, generatedAt, expiresAt, receiptSHA256, projectionSHA256 };
 }

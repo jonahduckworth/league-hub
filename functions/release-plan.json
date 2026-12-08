@@ -1,5 +1,1 @@
-{
-  "all": true,
-  "targets": [],
-  "reason": "The HSL/FSL schedule importer adds pinned timezone data to the shared Functions runtime."
-}
+{"all":false,"targets":["syncRefBuddyPortalSchedules"],"reason":"Deploy the HSL/FSL private schedule readiness importer only."}

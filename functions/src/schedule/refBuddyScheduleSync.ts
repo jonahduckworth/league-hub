@@ -92,7 +92,7 @@ async function syncPortalSchedule(orgId: string, brand: PortalBrand): Promise<vo
     await db.runTransaction(async (transaction) => {
       const [currentOrg, fence, ...mappedTeams] = await transaction.getAll(organization, control, ...mappedTeamRefs);
       const existing = await transaction.get(windowQuery);
-      if (!configStillCurrent(currentOrg.data() ?? {}, brand, config) ||
+      if (snapshot.expiresAt.getTime() <= Date.now() || !configStillCurrent(currentOrg.data() ?? {}, brand, config) ||
           millis(fence.get("lastGeneratedAt")) >= snapshot.generatedAt.getTime() ||
           millis(fence.get("lastSourceAsOf")) > snapshot.sourceAsOf.getTime()) {
         throw new ScheduleHold("Schedule integration changed or returned an older snapshot.");
@@ -123,6 +123,8 @@ async function syncPortalSchedule(orgId: string, brand: PortalBrand): Promise<vo
       transaction.set(control, {
         lastGeneratedAt: snapshot.generatedAt,
         lastSourceAsOf: snapshot.sourceAsOf,
+        lastReadinessReceiptSHA256: snapshot.receiptSHA256,
+        lastReadinessProjectionSHA256: snapshot.projectionSHA256,
       }, {merge: true});
       transaction.set(health, {
         provider: "ref_buddy",
