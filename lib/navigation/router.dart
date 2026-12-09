@@ -394,11 +394,27 @@ final router = GoRouter(
         navigationShell: navigationShell,
         location: state.uri.path,
       ),
-      navigatorContainerBuilder: (context, navigationShell, children) =>
-          _AnimatedBranchContainer(
-        currentIndex: navigationShell.currentIndex,
-        children: children,
-      ),
+      navigatorContainerBuilder: (context, navigationShell, children) {
+        final currentIndex = navigationShell.currentIndex;
+        if (PortalConfiguration.current.brand.isBranded) {
+          return IndexedStack(
+            index: currentIndex,
+            sizing: StackFit.expand,
+            children: [
+              for (var index = 0; index < children.length; index++)
+                _BranchStage(
+                  isInteractive: index == currentIndex,
+                  isVisible: index == currentIndex,
+                  child: children[index],
+                ),
+            ],
+          );
+        }
+        return _AnimatedBranchContainer(
+          currentIndex: currentIndex,
+          children: children,
+        );
+      },
       branches: [
         StatefulShellBranch(
           routes: [
@@ -817,6 +833,10 @@ Page<void> _shellTransitionPage(
   bool animatePrimary = true,
   _ShellPageMotion motion = _ShellPageMotion.sharedAxisForward,
 }) {
+  // Fading two transparent pages exposes the empty glass background.
+  if (PortalConfiguration.current.brand.isBranded) {
+    return NoTransitionPage<void>(key: state.pageKey, child: child);
+  }
   return CustomTransitionPage<void>(
     key: state.pageKey,
     child: child,
