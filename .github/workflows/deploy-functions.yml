@@ -128,12 +128,14 @@ jobs:
           FIREBASE_ONLY: ${{ steps.targets.outputs.firebase_only }}
           PORTAL_SHARED_ACCOUNTS_ENABLED: ${{ vars.PORTAL_SHARED_ACCOUNTS_ENABLED || 'false' }}
           PORTAL_LEGACY_INVITATION_LINKS_ENABLED: ${{ vars.PORTAL_LEGACY_INVITATION_LINKS_ENABLED || 'false' }}
+          REF_BUDDY_PORTAL_SCHEDULE_ENABLED: ${{ vars.REF_BUDDY_PORTAL_SCHEDULE_ENABLED || 'false' }}
         run: |
           if [ -z "$FIREBASE_ONLY" ]; then
             echo "::error::No validated Function deploy targets were resolved."
             exit 1
           fi
-          for flag in "$PORTAL_SHARED_ACCOUNTS_ENABLED" "$PORTAL_LEGACY_INVITATION_LINKS_ENABLED"; do
+          for flag in "$PORTAL_SHARED_ACCOUNTS_ENABLED" \
+            "$PORTAL_LEGACY_INVITATION_LINKS_ENABLED" "$REF_BUDDY_PORTAL_SCHEDULE_ENABLED"; do
             if [[ "$flag" != "true" && "$flag" != "false" ]]; then
               echo "::error::Portal release flags must be true or false."
               exit 1
@@ -142,6 +144,7 @@ jobs:
           {
             printf 'PORTAL_SHARED_ACCOUNTS_ENABLED=%s\n' "$PORTAL_SHARED_ACCOUNTS_ENABLED"
             printf 'PORTAL_LEGACY_INVITATION_LINKS_ENABLED=%s\n' "$PORTAL_LEGACY_INVITATION_LINKS_ENABLED"
+            printf 'REF_BUDDY_PORTAL_SCHEDULE_ENABLED=%s\n' "$REF_BUDDY_PORTAL_SCHEDULE_ENABLED"
             printf '%s\n' 'PORTAL_AUTH_SERVICE_ACCOUNT=league-hub-portal-auth@jdb-league-hub.iam.gserviceaccount.com'
           } > functions/.env.jdb-league-hub
           force_args=()
