@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../core/design_system.dart';
 import '../core/league_branding.dart';
+import '../core/portal_configuration.dart';
 import '../core/portal_palette.dart' show DashboardColors;
 import '../core/utils.dart';
 import '../models/announcement.dart';
@@ -1382,6 +1383,8 @@ class _BorderlessLeagueMark extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hasImage = imageUrl != null && imageUrl!.trim().isNotEmpty;
+    final bundledCrest =
+        PortalConfiguration.current.bundledCrestAssetForUrl(imageUrl);
 
     return Semantics(
       image: hasImage,
@@ -1393,12 +1396,14 @@ class _BorderlessLeagueMark extends StatelessWidget {
         child: hasImage
             ? Padding(
                 padding: const EdgeInsets.all(AppSpacing.xxs),
-                child: CachedNetworkImage(
-                  imageUrl: imageUrl!,
-                  fit: BoxFit.contain,
-                  placeholder: (_, __) => _fallback(),
-                  errorWidget: (_, __, ___) => _fallback(),
-                ),
+                child: bundledCrest != null
+                    ? Image.asset(bundledCrest, fit: BoxFit.contain)
+                    : CachedNetworkImage(
+                        imageUrl: imageUrl!,
+                        fit: BoxFit.contain,
+                        placeholder: (_, __) => _fallback(),
+                        errorWidget: (_, __, ___) => _fallback(),
+                      ),
               )
             : _fallback(),
       ),
