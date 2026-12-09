@@ -249,6 +249,76 @@ void main() {
       expect(seen.last?.id, _hslProfileId);
     });
 
+    test('push-token writes do not reload the authorized portal profile',
+        () async {
+      await _seedPortalProfile(fakeFirestore);
+      final profile = fakeFirestore.collection('users').doc(_hslProfileId);
+      final portalAuth = AuthService(
+        auth: _ScopedMockAuth(signedIn: true, scoped: true),
+        firestore: fakeFirestore,
+        portal: portal,
+      );
+      final seen = <AppUser?>[];
+      final ready = Completer<void>();
+      final subscription = portalAuth.watchPortalAppUser().listen((user) {
+        seen.add(user);
+        if (user != null && !ready.isCompleted) ready.complete();
+      });
+      addTearDown(subscription.cancel);
+      await ready.future;
+      seen.clear();
+
+      await profile.update({
+        'fcmTokens': FieldValue.arrayUnion(['device'])
+      });
+      await profile.update({
+        'fcmTokens': FieldValue.arrayRemove(['device'])
+      });
+      await Future<void>.delayed(Duration.zero);
+      expect(seen, isEmpty);
+
+      for (final role in [
+        UserRole.managerAdmin,
+        UserRole.staff,
+        UserRole.superAdmin
+      ]) {
+        await profile.update({
+          'role': role.name,
+          'hubIds': ['assigned-hub']
+        });
+        await Future<void>.delayed(Duration.zero);
+        expect(seen.removeLast()?.role, role);
+      }
+      expect(seen, isEmpty);
+
+      await profile.update({'role': UserRole.platformOwner.name});
+      await Future<void>.delayed(Duration.zero);
+      expect(seen, [null]);
+      await profile.update({'role': UserRole.superAdmin.name});
+      await Future<void>.delayed(Duration.zero);
+      expect(seen.last?.role, UserRole.superAdmin);
+    });
+
+    test('sign-out emits an update for an already unscoped identity', () async {
+      final portalAuth = AuthService(
+        auth: _ScopedMockAuth(signedIn: true),
+        firestore: fakeFirestore,
+        portal: portal,
+      );
+      final seen = <({AppUser? profile, bool hasIdentity})>[];
+      final subscription = portalAuth.watchPortalAppUser().listen((user) {
+        seen.add((profile: user, hasIdentity: portalAuth.currentUser != null));
+      });
+      addTearDown(subscription.cancel);
+      await Future<void>.delayed(Duration.zero);
+      expect(seen, isNotEmpty);
+      expect(seen, everyElement((profile: null, hasIdentity: true)));
+
+      await portalAuth.signOut();
+      await Future<void>.delayed(Duration.zero);
+      expect(seen.last, (profile: null, hasIdentity: false));
+    });
+
     test('password sign-in scopes the same Firebase UID', () async {
       final scopedAuth = _ScopedMockAuth();
       final portalAuth = AuthService(

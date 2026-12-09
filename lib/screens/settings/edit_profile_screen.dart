@@ -223,7 +223,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
         title: 'Edit Profile',
         leadingIcon: Icons.person_outline,
         leadingImageUrl: headerLeague?.logoUrl,
-        leadingLabel: headerLeague?.name ?? 'League Hub',
+        leadingLabel: headerLeagueLabel(headerLeague),
         showBackButton: true,
         actions: [
           _HeaderTextAction(
@@ -260,7 +260,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                           name: user?.displayName ?? '',
                           imageUrl: user?.avatarUrl,
                           size: 84,
-                          backgroundColor: AppGlassColors.aqua.withValues(
+                          backgroundColor: AppGlassColors.accent.withValues(
                             alpha: 0.22,
                           ),
                         ),
@@ -276,7 +276,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                           color: AppGlassColors.pageWarm,
                           shape: BoxShape.circle,
                           border: Border.all(
-                            color: AppGlassColors.aqua.withValues(alpha: 0.34),
+                            color: AppGlassColors.accent.withValues(alpha: 0.34),
                           ),
                           boxShadow: [
                             BoxShadow(
@@ -290,7 +290,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                             ? const Padding(
                                 padding: EdgeInsets.all(8),
                                 child: CircularProgressIndicator(
-                                  color: AppGlassColors.aqua,
+                                  color: AppGlassColors.accent,
                                   strokeWidth: 2,
                                 ),
                               )
@@ -361,7 +361,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                 children: [
                   Icon(
                     Icons.lock_outline,
-                    color: AppGlassColors.aqua,
+                    color: AppGlassColors.accent,
                     size: 20,
                   ),
                   SizedBox(width: 10),
@@ -435,7 +435,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                     child: TextButton(
                       onPressed: () => Navigator.pop(ctx),
                       style: TextButton.styleFrom(
-                        foregroundColor: AppGlassColors.aqua,
+                        foregroundColor: AppGlassColors.accent,
                       ),
                       child: const Text(
                         'Cancel',
@@ -558,7 +558,7 @@ class _HeaderTextAction extends StatelessWidget {
                   height: 18,
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
-                    color: AppGlassColors.aqua,
+                    color: AppGlassColors.accent,
                   ),
                 )
               : Text(
@@ -614,9 +614,9 @@ class _GlassTextFormField extends StatelessWidget {
             fillColor: Colors.transparent,
           ),
           textSelectionTheme: const TextSelectionThemeData(
-            cursorColor: AppGlassColors.aqua,
-            selectionColor: Color(0x3367E8D4),
-            selectionHandleColor: AppGlassColors.aqua,
+            cursorColor: AppGlassColors.accent,
+            selectionColor: AppGlassColors.selection,
+            selectionHandleColor: AppGlassColors.accent,
           ),
         ),
         child: TextFormField(
@@ -627,7 +627,7 @@ class _GlassTextFormField extends StatelessWidget {
           keyboardType: keyboardType,
           textInputAction: textInputAction,
           textCapitalization: textCapitalization,
-          cursorColor: AppGlassColors.aqua,
+          cursorColor: AppGlassColors.accent,
           style: TextStyle(
             color: fieldColor,
             fontSize: 16,
@@ -640,7 +640,7 @@ class _GlassTextFormField extends StatelessWidget {
               fontWeight: FontWeight.w600,
             ),
             floatingLabelStyle: const TextStyle(
-              color: AppGlassColors.aqua,
+              color: AppGlassColors.accent,
               fontWeight: FontWeight.w800,
             ),
             prefixIcon: Icon(
@@ -696,15 +696,15 @@ class _GlassDialogField extends StatelessWidget {
             fillColor: Colors.transparent,
           ),
           textSelectionTheme: const TextSelectionThemeData(
-            cursorColor: AppGlassColors.aqua,
-            selectionColor: Color(0x3367E8D4),
-            selectionHandleColor: AppGlassColors.aqua,
+            cursorColor: AppGlassColors.accent,
+            selectionColor: AppGlassColors.selection,
+            selectionHandleColor: AppGlassColors.accent,
           ),
         ),
         child: TextField(
           controller: controller,
           obscureText: true,
-          cursorColor: AppGlassColors.aqua,
+          cursorColor: AppGlassColors.accent,
           style: const TextStyle(
             color: AppGlassColors.ink,
             fontSize: 15,
@@ -717,7 +717,7 @@ class _GlassDialogField extends StatelessWidget {
               fontWeight: FontWeight.w600,
             ),
             floatingLabelStyle: const TextStyle(
-              color: AppGlassColors.aqua,
+              color: AppGlassColors.accent,
               fontWeight: FontWeight.w800,
             ),
             prefixIcon: Icon(icon, color: AppGlassColors.inkSecondary),

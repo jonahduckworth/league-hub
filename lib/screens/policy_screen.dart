@@ -70,7 +70,7 @@ class _PolicyScreenState extends ConsumerState<PolicyScreen> {
         showBackButton: true,
         leadingIcon: Icons.folder_copy_outlined,
         leadingImageUrl: headerLeague?.logoUrl,
-        leadingLabel: headerLeague?.name ?? 'League Hub',
+        leadingLabel: headerLeagueLabel(headerLeague),
         title: 'Policy',
       ),
       stickyContent: Column(
@@ -164,7 +164,7 @@ class _CategoryChip extends StatelessWidget {
   Widget build(BuildContext context) {
     return _PolicyGlassBadge(
       label: label,
-      color: isSelected ? AppGlassColors.aqua : AppGlassColors.inkMuted,
+      color: isSelected ? AppGlassColors.accent : AppGlassColors.inkMuted,
       horizontalPadding: 16,
       verticalPadding: 10,
       fontSize: 13,
@@ -287,7 +287,7 @@ class _PolicyTile extends StatelessWidget {
                   children: [
                     _PolicyGlassBadge(
                       label: policy.category,
-                      color: AppGlassColors.aqua,
+                      color: AppGlassColors.accent,
                     ),
                     if (leagueName != null)
                       _PolicyGlassBadge(

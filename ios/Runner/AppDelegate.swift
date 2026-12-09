@@ -5,6 +5,10 @@ import UserNotifications
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   private let appIconChannelName = "league_hub/app_icon"
+  private var supportsAlternateIcons: Bool {
+    Bundle.main.bundleIdentifier == "ca.jdbuilds.leaguehub" &&
+      UIApplication.shared.supportsAlternateIcons
+  }
 
   override func application(
     _ application: UIApplication,
@@ -30,9 +34,9 @@ import UserNotifications
     channel.setMethodCallHandler { call, result in
       switch call.method {
       case "isSupported":
-        result(UIApplication.shared.supportsAlternateIcons)
+        result(self.supportsAlternateIcons)
       case "getCurrentIconName":
-        result(UIApplication.shared.alternateIconName)
+        result(self.supportsAlternateIcons ? UIApplication.shared.alternateIconName : nil)
       case "setIcon":
         self.setAlternateIcon(call: call, result: result)
       case "setBadgeCount":
@@ -82,7 +86,7 @@ import UserNotifications
   }
 
   private func setAlternateIcon(call: FlutterMethodCall, result: @escaping FlutterResult) {
-    guard UIApplication.shared.supportsAlternateIcons else {
+    guard supportsAlternateIcons else {
       result(
         FlutterError(
           code: "unsupported",

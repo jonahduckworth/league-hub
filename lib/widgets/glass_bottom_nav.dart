@@ -25,7 +25,7 @@ class LeagueHubGlassBottomNav extends StatelessWidget {
     return _LiquidGlassBottomBar(
       currentIndex: currentIndex,
       onTap: onTap,
-      activeColor: AppGlassColors.aqua,
+      activeColor: AppGlassColors.accent,
       items: [
         const GlassNavBarItem(
           icon: Icons.home_outlined,
@@ -149,7 +149,7 @@ class _LiquidGlassBottomBarState extends State<_LiquidGlassBottomBar>
                       offset: const Offset(0, 8),
                     ),
                     BoxShadow(
-                      color: AppGlassColors.aqua.withValues(alpha: 0.08),
+                      color: AppGlassColors.accent.withValues(alpha: 0.08),
                       blurRadius: 18,
                       offset: const Offset(0, 2),
                     ),
@@ -180,7 +180,7 @@ class _LiquidGlassBottomBarState extends State<_LiquidGlassBottomBar>
         filter: ImageFilter.blur(sigmaX: 25, sigmaY: 25),
         child: DecoratedBox(
           decoration: BoxDecoration(
-            color: const Color(0xE6132030),
+            color: AppGlassColors.navigationSurface,
             gradient: LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,

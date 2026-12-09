@@ -142,7 +142,7 @@ class ChatBubble extends StatelessWidget {
                 ],
                 if (text != null && text.trim().isNotEmpty)
                   ListTile(
-                    leading: const Icon(Icons.copy, color: AppGlassColors.aqua),
+                    leading: const Icon(Icons.copy, color: AppGlassColors.accent),
                     title: const Text(
                       'Copy message',
                       style: TextStyle(
@@ -168,7 +168,7 @@ class ChatBubble extends StatelessWidget {
                   ),
                 if (text != null && onEdit != null)
                   ListTile(
-                    leading: const Icon(Icons.edit, color: AppGlassColors.aqua),
+                    leading: const Icon(Icons.edit, color: AppGlassColors.accent),
                     title: const Text(
                       'Edit message',
                       style: TextStyle(
@@ -267,10 +267,10 @@ class ChatBubble extends StatelessWidget {
     final bubbleColor = isDeleted
         ? AppGlassColors.inkMuted.withValues(alpha: 0.08)
         : isSelf
-            ? AppGlassColors.aqua.withValues(alpha: 0.18)
+            ? AppGlassColors.accent.withValues(alpha: 0.18)
             : Colors.white.withValues(alpha: 0.08);
     final borderColor = isSelf && !isDeleted
-        ? AppGlassColors.aqua.withValues(alpha: 0.28)
+        ? AppGlassColors.accent.withValues(alpha: 0.28)
         : AppGlassColors.border;
 
     return Padding(
@@ -354,7 +354,7 @@ class ChatBubble extends StatelessWidget {
                                                     : progress
                                                             .cumulativeBytesLoaded /
                                                         total,
-                                                color: AppGlassColors.aqua,
+                                                color: AppGlassColors.accent,
                                               ),
                                             );
                                           },
@@ -473,7 +473,7 @@ class ChatBubble extends StatelessWidget {
                               : Icons.done,
                           size: 14,
                           color: message.readBy.length > 1
-                              ? AppGlassColors.aqua
+                              ? AppGlassColors.accent
                               : AppGlassColors.inkMuted,
                         ),
                       ] else if (!isDeleted &&

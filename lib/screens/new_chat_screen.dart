@@ -352,7 +352,7 @@ class _NewChatScreenState extends ConsumerState<NewChatScreen> {
         title: _title,
         leadingIcon: headerIcon,
         leadingImageUrl: headerLeague?.logoUrl,
-        leadingLabel: 'League Hub',
+        leadingLabel: headerLeagueLabel(headerLeague),
         showBackButton: true,
         backIcon: _step == _NewChatStep.choose
             ? Icons.close
@@ -576,7 +576,7 @@ class _ChooseConversationType extends StatelessWidget {
               icon: Icons.groups_2_outlined,
               title: 'Group Room',
               subtitle: 'An ongoing room for a league, Hub, or team.',
-              color: AppGlassColors.aqua,
+              color: AppGlassColors.accent,
               onTap: onGroupRoom,
             ),
           ),
@@ -599,7 +599,7 @@ class _ChooseConversationType extends StatelessWidget {
             icon: Icons.person_outline,
             title: 'Direct Message',
             subtitle: 'Message another member one-on-one.',
-            color: AppGlassColors.aqua,
+            color: AppGlassColors.accent,
             onTap: onDirectMessage,
           ),
         ),
@@ -958,7 +958,7 @@ class _SharedRoomForm extends ConsumerWidget {
                 radius: 20,
                 padding: EdgeInsets.all(24),
                 child: Center(
-                  child: CircularProgressIndicator(color: AppGlassColors.aqua),
+                  child: CircularProgressIndicator(color: AppGlassColors.accent),
                 ),
               ),
             AsyncError() => AppGlassSurface(
@@ -1059,7 +1059,7 @@ class _MultiTeamPicker extends StatelessWidget {
                   iconName: team.iconName,
                   fallbackIcon: Icons.groups_2_outlined,
                   size: 34,
-                  color: AppGlassColors.aqua,
+                  color: AppGlassColors.accent,
                 ),
                 title: team.name,
                 subtitle: [team.ageGroup, team.division]

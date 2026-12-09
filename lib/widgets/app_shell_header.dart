@@ -2,6 +2,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
+import '../core/portal_configuration.dart';
 import '../core/utils.dart';
 import 'app_glass.dart';
 
@@ -204,10 +205,10 @@ class AppHeaderPill extends StatelessWidget {
                 width: iconBubbleSize,
                 height: iconBubbleSize,
                 decoration: BoxDecoration(
-                  color: AppGlassColors.aqua.withValues(alpha: 0.13),
+                  color: AppGlassColors.accent.withValues(alpha: 0.13),
                   shape: BoxShape.circle,
                   border: Border.all(
-                    color: AppGlassColors.aqua.withValues(alpha: 0.24),
+                    color: AppGlassColors.accent.withValues(alpha: 0.24),
                   ),
                 ),
                 child: Icon(
@@ -254,6 +255,8 @@ class AppHeaderLogoMark extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hasImage = imageUrl != null && imageUrl!.isNotEmpty;
+    final bundledCrest =
+        PortalConfiguration.current.bundledCrestAssetForUrl(imageUrl);
 
     return Semantics(
       image: hasImage,
@@ -264,12 +267,14 @@ class AppHeaderLogoMark extends StatelessWidget {
         child: hasImage
             ? Padding(
                 padding: EdgeInsets.all(size * 0.12),
-                child: CachedNetworkImage(
-                  imageUrl: imageUrl!,
-                  fit: BoxFit.contain,
-                  placeholder: (_, __) => _fallback(),
-                  errorWidget: (_, __, ___) => _fallback(),
-                ),
+                child: bundledCrest != null
+                    ? Image.asset(bundledCrest, fit: BoxFit.contain)
+                    : CachedNetworkImage(
+                        imageUrl: imageUrl!,
+                        fit: BoxFit.contain,
+                        placeholder: (_, __) => _fallback(),
+                        errorWidget: (_, __, ___) => _fallback(),
+                      ),
               )
             : _fallback(),
       ),
@@ -368,7 +373,7 @@ class AppHeaderSearchField extends StatelessWidget {
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(24),
             borderSide:
-                const BorderSide(color: AppGlassColors.aqua, width: 1.5),
+                const BorderSide(color: AppGlassColors.accent, width: 1.5),
           ),
           contentPadding:
               const EdgeInsets.symmetric(horizontal: 18, vertical: 12),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/design_system.dart';
+import '../core/portal_configuration.dart';
 
 /// A quiet fade used for content that appears after its screen is mounted.
 ///
@@ -44,7 +45,9 @@ class _AppMotionRevealState extends State<AppMotionReveal>
 
     final reduceMotion =
         MediaQuery.maybeOf(context)?.disableAnimations ?? false;
-    if (!widget.enabled || reduceMotion) {
+    if (!widget.enabled ||
+        reduceMotion ||
+        PortalConfiguration.current.brand.isBranded) {
       _controller.value = 1;
       return;
     }

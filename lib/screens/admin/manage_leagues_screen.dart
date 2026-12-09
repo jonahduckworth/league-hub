@@ -492,7 +492,7 @@ class _LeagueListTile extends ConsumerWidget {
         fallbackIcon: Icons.emoji_events_outlined,
         textFallback: league.abbreviation,
         size: 44,
-        color: AppGlassColors.aqua,
+        color: AppGlassColors.accent,
       ),
       title: league.name,
       subtitle: hubsAsync.when(
@@ -591,7 +591,7 @@ class LeagueDetailScreen extends ConsumerWidget {
               fallbackIcon: Icons.emoji_events_outlined,
               textFallback: league.abbreviation,
               size: 62,
-              color: AppGlassColors.aqua,
+              color: AppGlassColors.accent,
             ),
             title: league.name,
             subtitle: league.abbreviation,
@@ -671,7 +671,7 @@ class LeagueDetailScreen extends ConsumerWidget {
                   icon: Icons.location_off_outlined,
                   title: 'No hubs yet',
                   message: 'Add a hub when this league is ready.',
-                  color: AppGlassColors.aqua,
+                  color: AppGlassColors.accent,
                 );
               }
               return Column(
@@ -1058,7 +1058,7 @@ class _HubListTile extends ConsumerWidget {
         iconName: hub.iconName,
         fallbackIcon: Icons.location_on_outlined,
         size: 42,
-        color: AppGlassColors.aqua,
+        color: AppGlassColors.accent,
       ),
       title: hub.name,
       subtitle: _joinParts([
@@ -1170,7 +1170,7 @@ class HubDetailScreen extends ConsumerWidget {
               iconName: hub.iconName,
               fallbackIcon: Icons.location_on_outlined,
               size: 62,
-              color: AppGlassColors.aqua,
+              color: AppGlassColors.accent,
             ),
             title: hub.name,
             subtitle: _joinParts([hub.location, league.name]),
@@ -1245,7 +1245,7 @@ class HubDetailScreen extends ConsumerWidget {
                   icon: Icons.groups_2_outlined,
                   title: 'No teams yet',
                   message: 'Add teams when this hub is ready.',
-                  color: AppGlassColors.aqua,
+                  color: AppGlassColors.accent,
                 );
               }
               return Column(
@@ -1685,7 +1685,7 @@ class _TeamListTile extends StatelessWidget {
         iconName: team.iconName,
         fallbackIcon: Icons.groups_outlined,
         size: 40,
-        color: AppGlassColors.aqua,
+        color: AppGlassColors.accent,
       ),
       title: team.name,
       subtitle: _joinParts([team.ageGroup, team.division]),
@@ -1755,7 +1755,7 @@ class _StructureHeroCard extends StatelessWidget {
                       for (final metric in metrics)
                         _StructureBadge(
                           label: metric,
-                          color: AppGlassColors.aqua,
+                          color: AppGlassColors.accent,
                         ),
                     ],
                   ),
@@ -1908,7 +1908,7 @@ class _StructureListAction extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.onTap,
-    this.color = AppGlassColors.aqua,
+    this.color = AppGlassColors.accent,
   });
 
   @override
@@ -2015,7 +2015,7 @@ class _StructureLoadingCard extends StatelessWidget {
       padding: EdgeInsets.all(20),
       radius: 22,
       child: Center(
-        child: CircularProgressIndicator(color: AppGlassColors.aqua),
+        child: CircularProgressIndicator(color: AppGlassColors.accent),
       ),
     );
   }
@@ -2106,7 +2106,7 @@ class _ShellLoadingScaffold extends ConsumerWidget {
         backFallbackLocation: '/settings/leagues',
       ),
       child: const Center(
-        child: CircularProgressIndicator(color: AppGlassColors.aqua),
+        child: CircularProgressIndicator(color: AppGlassColors.accent),
       ),
     );
   }
@@ -2169,13 +2169,13 @@ class _StructureFormScaffold extends ConsumerWidget {
                       width: 42,
                       height: 42,
                       decoration: BoxDecoration(
-                        color: AppGlassColors.aqua.withValues(alpha: 0.13),
+                        color: AppGlassColors.accent.withValues(alpha: 0.13),
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(
-                          color: AppGlassColors.aqua.withValues(alpha: 0.26),
+                          color: AppGlassColors.accent.withValues(alpha: 0.26),
                         ),
                       ),
-                      child: Icon(icon, color: AppGlassColors.aqua, size: 22),
+                      child: Icon(icon, color: AppGlassColors.accent, size: 22),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -2336,7 +2336,7 @@ class _IdentityPicker extends StatelessWidget {
                     selection.pickedImage != null ? null : previewIconName,
                 fallbackIcon: fallbackIcon,
                 size: 48,
-                color: AppGlassColors.aqua,
+                color: AppGlassColors.accent,
               ),
               const SizedBox(width: 12),
               Expanded(

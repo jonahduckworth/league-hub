@@ -106,7 +106,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
         title: 'Notifications',
         leadingIcon: Icons.notifications_outlined,
         leadingImageUrl: headerLeague?.logoUrl,
-        leadingLabel: headerLeague?.name ?? 'League Hub',
+        leadingLabel: headerLeagueLabel(headerLeague),
         showBackButton: true,
       ),
       child: ListView(
@@ -323,7 +323,7 @@ class _AnnouncementDeliveryPicker extends StatelessWidget {
                   ),
                   value: delivery,
                   enabled: saving == null,
-                  activeColor: AppGlassColors.aqua,
+                  activeColor: AppGlassColors.accent,
                   contentPadding: const EdgeInsets.symmetric(
                     horizontal: 16,
                     vertical: 2,
@@ -358,7 +358,7 @@ class _AnnouncementDeliveryPicker extends StatelessWidget {
                               Icons.notifications_active_outlined,
                             AnnouncementDelivery.email => Icons.email_outlined,
                           },
-                          color: AppGlassColors.aqua,
+                          color: AppGlassColors.accent,
                           size: 22,
                         ),
                 ),
@@ -463,7 +463,7 @@ class _ToggleTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      leading: Icon(icon, color: AppGlassColors.aqua, size: 22),
+      leading: Icon(icon, color: AppGlassColors.accent, size: 22),
       title: Text(
         title,
         style: const TextStyle(
@@ -483,8 +483,8 @@ class _ToggleTile extends StatelessWidget {
       trailing: Switch.adaptive(
         value: value,
         onChanged: onChanged == null ? null : (_) => onChanged!(),
-        activeTrackColor: AppGlassColors.aqua.withValues(alpha: 0.48),
-        activeThumbColor: AppGlassColors.aqua,
+        activeTrackColor: AppGlassColors.accent.withValues(alpha: 0.48),
+        activeThumbColor: AppGlassColors.accent,
         inactiveTrackColor: Colors.white.withValues(alpha: 0.16),
         inactiveThumbColor: AppGlassColors.inkMuted,
       ),

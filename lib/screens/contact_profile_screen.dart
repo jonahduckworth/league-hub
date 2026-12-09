@@ -40,7 +40,7 @@ class ContactProfileScreen extends ConsumerWidget {
         title: 'Profile',
         leadingIcon: Icons.person_outline_rounded,
         leadingImageUrl: headerLeague?.logoUrl,
-        leadingLabel: headerLeague?.name ?? 'League Hub',
+        leadingLabel: headerLeagueLabel(headerLeague),
         showBackButton: true,
         backFallbackLocation: '/contacts',
       ),
@@ -155,7 +155,7 @@ class _ContactProfileHero extends StatelessWidget {
             name: user.displayName,
             imageUrl: user.avatarUrl,
             size: 72,
-            backgroundColor: AppGlassColors.aqua.withValues(alpha: 0.2),
+            backgroundColor: AppGlassColors.accent.withValues(alpha: 0.2),
           ),
           const SizedBox(width: 18),
           Expanded(
@@ -180,7 +180,7 @@ class _ContactProfileHero extends StatelessWidget {
                   style: TextStyle(
                     color: user.title == null
                         ? AppGlassColors.inkMuted
-                        : AppGlassColors.aqua,
+                        : AppGlassColors.accent,
                     fontSize: 15,
                     fontWeight: FontWeight.w800,
                   ),
@@ -386,10 +386,10 @@ class _ContactInfoRow extends StatelessWidget {
           width: 36,
           height: 36,
           decoration: BoxDecoration(
-            color: AppGlassColors.aqua.withValues(alpha: 0.12),
+            color: AppGlassColors.accent.withValues(alpha: 0.12),
             shape: BoxShape.circle,
           ),
-          child: Icon(icon, color: AppGlassColors.aqua, size: 18),
+          child: Icon(icon, color: AppGlassColors.accent, size: 18),
         ),
         const SizedBox(width: 12),
         Expanded(
@@ -408,9 +408,9 @@ class _ContactInfoRow extends StatelessWidget {
               Text(
                 value,
                 style: TextStyle(
-                  color: uri == null ? AppGlassColors.ink : AppGlassColors.aqua,
+                  color: uri == null ? AppGlassColors.ink : AppGlassColors.accent,
                   decoration: uri == null ? null : TextDecoration.underline,
-                  decorationColor: AppGlassColors.aqua,
+                  decorationColor: AppGlassColors.accent,
                   fontSize: 15,
                   fontWeight: FontWeight.w700,
                   height: 1.3,
@@ -430,7 +430,7 @@ class _ContactInfoRow extends StatelessWidget {
               ? content
               : TextButton(
                   style: TextButton.styleFrom(
-                    foregroundColor: AppGlassColors.aqua,
+                    foregroundColor: AppGlassColors.accent,
                     minimumSize: const Size(0, 48),
                     padding: EdgeInsets.zero,
                     shape: RoundedRectangleBorder(

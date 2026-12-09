@@ -40,7 +40,7 @@ class ProfileScreen extends ConsumerWidget {
         title: 'Profile',
         leadingIcon: Icons.person_outline_rounded,
         leadingImageUrl: headerLeague?.logoUrl,
-        leadingLabel: headerLeague?.name ?? 'League Hub',
+        leadingLabel: headerLeagueLabel(headerLeague),
       ),
       child: ListView(
         padding: EdgeInsets.fromLTRB(
@@ -289,7 +289,7 @@ class _ProfileContactRow extends StatelessWidget {
           width: 28,
           height: 36,
           child: Center(
-            child: Icon(icon, color: AppGlassColors.aqua, size: 21),
+            child: Icon(icon, color: AppGlassColors.accent, size: 21),
           ),
         ),
         const SizedBox(width: 10),

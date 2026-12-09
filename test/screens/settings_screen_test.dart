@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:league_hub/core/portal_configuration.dart';
 import 'package:league_hub/models/app_user.dart';
 import 'package:league_hub/models/league.dart';
 import 'package:league_hub/models/organization.dart';
@@ -13,6 +14,7 @@ import 'package:league_hub/services/auth_service.dart';
 import 'package:league_hub/services/messaging_service.dart';
 import 'package:league_hub/widgets/app_shell_header.dart';
 import 'package:mockito/mockito.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 
 class MockAuthService extends Mock implements AuthService {
   @override
@@ -95,12 +97,15 @@ void main() {
     Widget createTestWidget({
       required AppUser? user,
       int pendingInviteCount = 0,
+      List<League>? leagues,
     }) {
       return ProviderScope(
         overrides: [
           currentUserProvider.overrideWith((ref) => user),
           organizationProvider.overrideWith((ref) => testOrg),
-          leaguesProvider.overrideWith((ref) => Stream.value(testLeagues)),
+          leaguesProvider.overrideWith(
+            (ref) => Stream.value(leagues ?? testLeagues),
+          ),
           pendingInviteCountProvider.overrideWithValue(
             pendingInviteCount,
           ),
@@ -586,10 +591,27 @@ void main() {
         isActive: true,
       );
 
-      testWidgets('displays League Hub version', (WidgetTester tester) async {
-        await tester.pumpWidget(createTestWidget(user: testUser));
-
-        expect(find.text('League Hub v1.0.0'), findsOneWidget);
+      testWidgets('uses the installed flavor for branding and icon settings',
+          (WidgetTester tester) async {
+        final brand = PortalConfiguration.current.brand;
+        PackageInfo.setMockInitialValues(
+          appName: brand.displayName,
+          packageName: brand.iosBundleId,
+          version: '1.0.14',
+          buildNumber: '27',
+          buildSignature: '',
+          installerStore: null,
+        );
+        await tester.pumpWidget(createTestWidget(user: testUser, leagues: []));
+        await tester.pumpAndSettle();
+        final header =
+            tester.widget<AppShellHeader>(find.byType(AppShellHeader));
+        expect(header.leadingLabel, brand.displayName);
+        expect(find.text('${brand.displayName} v1.0.14'), findsOneWidget);
+        expect(
+          find.text('App Icon'),
+          brand.isBranded ? findsNothing : findsOneWidget,
+        );
       });
     });
 

@@ -141,21 +141,21 @@ class _MandatoryUpdateCoordinatorState extends State<MandatoryUpdateCoordinator>
                                 width: 64,
                                 height: 64,
                                 decoration: BoxDecoration(
-                                  color: AppGlassColors.aqua.withValues(
+                                  color: AppGlassColors.accent.withValues(
                                     alpha: 0.16,
                                   ),
                                   borderRadius: BorderRadius.circular(
                                     AppRadius.card,
                                   ),
                                   border: Border.all(
-                                    color: AppGlassColors.aqua.withValues(
+                                    color: AppGlassColors.accent.withValues(
                                       alpha: 0.34,
                                     ),
                                   ),
                                 ),
                                 child: const Icon(
                                   Icons.system_update_alt_rounded,
-                                  color: AppGlassColors.aqua,
+                                  color: AppGlassColors.accent,
                                   size: 32,
                                   semanticLabel: 'Software update',
                                 ),
@@ -202,10 +202,10 @@ class _MandatoryUpdateCoordinatorState extends State<MandatoryUpdateCoordinator>
                             FilledButton.icon(
                               onPressed: _isLaunching ? null : _launchUpdate,
                               style: FilledButton.styleFrom(
-                                backgroundColor: AppGlassColors.aqua,
+                                backgroundColor: AppGlassColors.accent,
                                 foregroundColor: AppGlassColors.pageTop,
                                 disabledBackgroundColor:
-                                    AppGlassColors.aqua.withValues(alpha: 0.48),
+                                    AppGlassColors.accent.withValues(alpha: 0.48),
                                 disabledForegroundColor: AppGlassColors.pageTop
                                     .withValues(alpha: 0.72),
                                 minimumSize: const Size.fromHeight(52),

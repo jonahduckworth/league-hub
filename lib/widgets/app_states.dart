@@ -27,7 +27,7 @@ class AppLoadingState extends StatelessWidget {
                 width: 20,
                 height: 20,
                 child: CircularProgressIndicator(
-                  color: AppGlassColors.aqua,
+                  color: AppGlassColors.accent,
                   strokeWidth: 2.4,
                   strokeCap: StrokeCap.round,
                 ),

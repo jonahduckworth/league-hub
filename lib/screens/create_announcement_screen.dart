@@ -213,7 +213,7 @@ class _CreateAnnouncementScreenState
         title: _isEditing ? 'Edit Announcement' : 'New Announcement',
         leadingIcon: Icons.campaign_outlined,
         leadingImageUrl: headerLeague?.logoUrl,
-        leadingLabel: headerLeague?.name ?? 'League Hub',
+        leadingLabel: headerLeagueLabel(headerLeague),
         showBackButton: true,
         backIcon: Icons.close,
       ),

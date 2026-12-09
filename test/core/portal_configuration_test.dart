@@ -26,6 +26,38 @@ AppUser _user({
     );
 
 void main() {
+  test('bundled crests match the configured portal and exact built-in URL', () {
+    const hslUrl = 'https://hsl.leaguehub.ca/portal-hsl.png';
+    const fslUrl = 'https://fsl.leaguehub.ca/portal-fsl.png';
+    const fsl = PortalConfiguration(
+      brand: PortalBrand.fsl,
+      configuredOrganizationId: 'silent-ice-fsl',
+    );
+
+    expect(_hsl.bundledCrestAssetForUrl(hslUrl), PortalBrand.hsl.iconAssetPath);
+    expect(fsl.bundledCrestAssetForUrl(fslUrl), PortalBrand.fsl.iconAssetPath);
+    expect(_hsl.bundledCrestAssetForUrl(fslUrl), isNull);
+    expect(fsl.bundledCrestAssetForUrl(hslUrl), isNull);
+    expect(_hsl.bundledCrestAssetForUrl(null), isNull);
+    expect(
+      _hsl.bundledCrestAssetForUrl('https://example.com/portal-hsl.png'),
+      isNull,
+    );
+    expect(
+      _hsl.bundledCrestAssetForUrl('https://hsl.leaguehub.ca/team-logo.png'),
+      isNull,
+    );
+    expect(
+      PortalConfiguration.forFlavor('hsl').bundledCrestAssetForUrl(hslUrl),
+      isNull,
+    );
+    expect(
+      PortalConfiguration.forFlavor('leaguehub')
+          .bundledCrestAssetForUrl(hslUrl),
+      isNull,
+    );
+  });
+
   test('null and explicit default flavor keep the original store identity', () {
     for (final flavor in [null, 'leaguehub']) {
       final config = PortalConfiguration.forFlavor(flavor);
@@ -123,21 +155,27 @@ void main() {
   });
 
   test('branded portals keep their launcher icon on direct settings links', () {
-    final user = _user(role: UserRole.staff, orgId: 'silent-ice-hsl');
+    for (final brand in [PortalBrand.hsl, PortalBrand.fsl]) {
+      final user = _user(role: UserRole.staff, orgId: brand.organizationId);
+      final portal = PortalConfiguration(
+        brand: brand,
+        configuredOrganizationId: brand.organizationId,
+      );
+      expect(
+        routeRedirectForAuthState(
+          isLoggedIn: true,
+          location: '/settings/app-icon',
+          user: user,
+          portal: portal,
+        ),
+        '/settings',
+      );
+    }
     expect(
       routeRedirectForAuthState(
         isLoggedIn: true,
         location: '/settings/app-icon',
-        user: user,
-        portal: _hsl,
-      ),
-      '/settings',
-    );
-    expect(
-      routeRedirectForAuthState(
-        isLoggedIn: true,
-        location: '/settings/app-icon',
-        user: user,
+        user: _user(role: UserRole.staff, orgId: 'jphl'),
       ),
       isNull,
     );

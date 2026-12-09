@@ -8,7 +8,7 @@ class ImageViewerScreen extends StatelessWidget {
   final String imageUrl;
   final String title;
   final List<Widget> actions;
-  final String leagueName;
+  final String? leagueName;
   final String? leagueLogoUrl;
 
   const ImageViewerScreen({
@@ -16,7 +16,7 @@ class ImageViewerScreen extends StatelessWidget {
     required this.imageUrl,
     required this.title,
     this.actions = const [],
-    this.leagueName = 'League Hub',
+    this.leagueName,
     this.leagueLogoUrl,
   });
 
