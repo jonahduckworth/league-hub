@@ -266,7 +266,7 @@ class _InfoCentreScreenState extends ConsumerState<InfoCentreScreen> {
           title: 'Info Centre',
           leadingIcon: Icons.menu_book_outlined,
           leadingImageUrl: headerLeague?.logoUrl,
-          leadingLabel: headerLeague?.name ?? 'League Hub'),
+          leadingLabel: headerLeagueLabel(headerLeague)),
       child: state.when(
         loading: () => const AppLoadingState(label: 'Loading resources…'),
         error: (_, __) => AppErrorState(

@@ -1,4 +1,10 @@
 import '../models/league.dart';
+import 'portal_configuration.dart';
+
+String headerLeagueLabel(League? league, {String? organizationName}) =>
+    league?.name ??
+    organizationName ??
+    PortalConfiguration.current.brand.displayName;
 
 League? resolveHeaderLeague(List<League> leagues, String? selectedLeagueId) {
   if (leagues.isEmpty) return null;

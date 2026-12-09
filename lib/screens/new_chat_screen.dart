@@ -352,7 +352,7 @@ class _NewChatScreenState extends ConsumerState<NewChatScreen> {
         title: _title,
         leadingIcon: headerIcon,
         leadingImageUrl: headerLeague?.logoUrl,
-        leadingLabel: 'League Hub',
+        leadingLabel: headerLeagueLabel(headerLeague),
         showBackButton: true,
         backIcon: _step == _NewChatStep.choose
             ? Icons.close

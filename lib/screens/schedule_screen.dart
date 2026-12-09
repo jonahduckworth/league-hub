@@ -77,7 +77,7 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
       header: AppShellHeader(
         leadingIcon: Icons.calendar_month_outlined,
         leadingImageUrl: headerLeague?.logoUrl,
-        leadingLabel: headerLeague?.name ?? 'League Hub',
+        leadingLabel: headerLeagueLabel(headerLeague),
         title: 'Schedule',
       ),
       stickyContent: _ScheduleToolbar(

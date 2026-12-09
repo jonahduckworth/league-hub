@@ -204,7 +204,7 @@ class _AnnouncementsScreenState extends ConsumerState<AnnouncementsScreen> {
       header: AppShellHeader(
         leadingIcon: Icons.campaign_outlined,
         leadingImageUrl: headerLeague?.logoUrl,
-        leadingLabel: headerLeague?.name ?? 'League Hub',
+        leadingLabel: headerLeagueLabel(headerLeague),
         title: 'Announcements',
         showBackButton: true,
         backFallbackLocation: returnLocation ?? '/',

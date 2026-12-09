@@ -47,7 +47,7 @@ class ChatRoomInfoScreen extends ConsumerWidget {
           title: 'Chat Info',
           leadingIcon: Icons.info_outline,
           leadingImageUrl: headerLeague?.logoUrl,
-          leadingLabel: headerLeague?.name ?? 'League Hub',
+          leadingLabel: headerLeagueLabel(headerLeague),
           showBackButton: true,
         ),
         child: const Center(child: CircularProgressIndicator()),
@@ -90,7 +90,7 @@ class ChatRoomInfoScreen extends ConsumerWidget {
         title: 'Chat Info',
         leadingIcon: Icons.info_outline,
         leadingImageUrl: headerLeague?.logoUrl,
-        leadingLabel: headerLeague?.name ?? 'League Hub',
+        leadingLabel: headerLeagueLabel(headerLeague),
         showBackButton: true,
         actions: [
           if (canEditRoom)

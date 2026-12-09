@@ -40,7 +40,7 @@ class ProfileScreen extends ConsumerWidget {
         title: 'Profile',
         leadingIcon: Icons.person_outline_rounded,
         leadingImageUrl: headerLeague?.logoUrl,
-        leadingLabel: headerLeague?.name ?? 'League Hub',
+        leadingLabel: headerLeagueLabel(headerLeague),
       ),
       child: ListView(
         padding: EdgeInsets.fromLTRB(

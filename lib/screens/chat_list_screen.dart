@@ -450,7 +450,7 @@ class _ChatListScreenState extends ConsumerState<ChatListScreen> {
         showBackButton: true,
         leadingIcon: Icons.forum_outlined,
         leadingImageUrl: headerLeague?.logoUrl,
-        leadingLabel: headerLeague?.name ?? 'League Hub',
+        leadingLabel: headerLeagueLabel(headerLeague),
         title: 'Messages',
       ),
       stickyContent: _ChatListStickyFilters(

@@ -79,7 +79,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final leagues = leaguesAsync.valueOrNull ?? [];
     final showLeagueFilter = leagues.length > 1;
     final headerLeague = resolveHeaderLeague(leagues, _selectedLeagueId);
-    final headerLabel = headerLeague?.name ?? org?.name ?? 'League Hub';
+    final headerLabel =
+        headerLeagueLabel(headerLeague, organizationName: org?.name);
     final topContentPadding = appShellTopPadding(
       context,
       stickyHeight: showLeagueFilter ? 38 : 0,
@@ -95,8 +96,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       header: AppShellHeader(
         title: headerLabel,
         content: _GreetingRow(
-          leagueLogoUrl: headerLeague?.logoUrl,
-          leagueLabel: headerLeague?.name ?? headerLabel,
+          leagueLogoUrl:
+              headerLeague == null ? org?.logoUrl : headerLeague.logoUrl,
+          leagueLabel: headerLabel,
         ),
       ),
       stickyContent: showLeagueFilter

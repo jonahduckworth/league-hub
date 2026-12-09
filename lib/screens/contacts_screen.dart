@@ -54,7 +54,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
         title: 'Contacts',
         leadingIcon: Icons.contacts_outlined,
         leadingImageUrl: headerLeague?.logoUrl,
-        leadingLabel: headerLeague?.name ?? 'League Hub',
+        leadingLabel: headerLeagueLabel(headerLeague),
       ),
       child: _buildContent(
         usersAsync: usersAsync,

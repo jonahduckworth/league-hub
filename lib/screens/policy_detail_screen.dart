@@ -168,7 +168,7 @@ class _PolicyDetailScreenState extends ConsumerState<PolicyDetailScreen> {
           ImageViewerScreen(
             imageUrl: url,
             title: title ?? 'Image',
-            leagueName: headerLeague?.name ?? 'League Hub',
+            leagueName: headerLeagueLabel(headerLeague),
             leagueLogoUrl: headerLeague?.logoUrl,
             actions: [
               PolicyExportButton(policyId: widget.policyId, versionUrl: url)
@@ -186,7 +186,7 @@ class _PolicyDetailScreenState extends ConsumerState<PolicyDetailScreen> {
           PdfViewerScreen(
             pdfUrl: url,
             title: title ?? 'PDF',
-            leagueName: headerLeague?.name ?? 'League Hub',
+            leagueName: headerLeagueLabel(headerLeague),
             leagueLogoUrl: headerLeague?.logoUrl,
             actions: [
               PolicyExportButton(policyId: widget.policyId, versionUrl: url)
@@ -454,7 +454,7 @@ class _PolicyDetailScreenState extends ConsumerState<PolicyDetailScreen> {
         title: 'Policy',
         leadingIcon: Icons.folder_copy_outlined,
         leadingImageUrl: headerLeague?.logoUrl,
-        leadingLabel: headerLeague?.name ?? 'League Hub',
+        leadingLabel: headerLeagueLabel(headerLeague),
         showBackButton: true,
         actions: [
           PolicyExportButton(policyId: widget.policyId),

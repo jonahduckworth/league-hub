@@ -15,6 +15,8 @@
 		97C146FC1CF9000F007C117D /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FA1CF9000F007C117D /* Main.storyboard */; };
 		97C146FE1CF9000F007C117D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FD1CF9000F007C117D /* Assets.xcassets */; };
 		97C147011CF9000F007C117D /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FF1CF9000F007C117D /* LaunchScreen.storyboard */; };
+		0AE4FF764B04070A1AE0A3E3 /* LaunchScreenHSL.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = C19F73CE7DDE8AD235B5D712 /* LaunchScreenHSL.storyboard */; };
+		3F5896ABB8ED6EFFE038322A /* LaunchScreenFSL.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = F52C6DF8DAF5286E8E3AABC2 /* LaunchScreenFSL.storyboard */; };
 		B4BBFB86EA4B3FE2C9BBB0B9 /* Pods_RunnerTests.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 06822887EA6C3C13CF6EE10E /* Pods_RunnerTests.framework */; };
 /* End PBXBuildFile section */
 
@@ -63,6 +65,8 @@
 		97C146FB1CF9000F007C117D /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/Main.storyboard; sourceTree = "<group>"; };
 		97C146FD1CF9000F007C117D /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		97C147001CF9000F007C117D /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/LaunchScreen.storyboard; sourceTree = "<group>"; };
+		5025FF0E5E142A1D3DC82C2A /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/LaunchScreenHSL.storyboard; sourceTree = "<group>"; };
+		5BC022237D31C9FD2D7AD7F3 /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/LaunchScreenFSL.storyboard; sourceTree = "<group>"; };
 		97C147021CF9000F007C117D /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		C65073D455D74135483D4C06 /* Pods-RunnerTests.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-RunnerTests.debug.xcconfig"; path = "Target Support Files/Pods-RunnerTests/Pods-RunnerTests.debug.xcconfig"; sourceTree = "<group>"; };
 		CFF5CE59A59009E4B51A0E4A /* Pods-Runner.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.release.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.release.xcconfig"; sourceTree = "<group>"; };
@@ -166,6 +170,8 @@
 				97C146FA1CF9000F007C117D /* Main.storyboard */,
 				97C146FD1CF9000F007C117D /* Assets.xcassets */,
 				97C146FF1CF9000F007C117D /* LaunchScreen.storyboard */,
+				C19F73CE7DDE8AD235B5D712 /* LaunchScreenHSL.storyboard */,
+				F52C6DF8DAF5286E8E3AABC2 /* LaunchScreenFSL.storyboard */,
 				97C147021CF9000F007C117D /* Info.plist */,
 				6B4E18782C516B3A00A3A5EA /* Runner.entitlements */,
 				1498D2321E8E86230040F4C2 /* GeneratedPluginRegistrant.h */,
@@ -288,6 +294,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				97C147011CF9000F007C117D /* LaunchScreen.storyboard in Resources */,
+				0AE4FF764B04070A1AE0A3E3 /* LaunchScreenHSL.storyboard in Resources */,
+				3F5896ABB8ED6EFFE038322A /* LaunchScreenFSL.storyboard in Resources */,
 				3B3967161E833CAA004F5970 /* AppFrameworkInfo.plist in Resources */,
 				97C146FE1CF9000F007C117D /* Assets.xcassets in Resources */,
 				97C146FC1CF9000F007C117D /* Main.storyboard in Resources */,
@@ -471,6 +479,22 @@
 			name = LaunchScreen.storyboard;
 			sourceTree = "<group>";
 		};
+		C19F73CE7DDE8AD235B5D712 /* LaunchScreenHSL.storyboard */ = {
+			isa = PBXVariantGroup;
+			children = (
+				5025FF0E5E142A1D3DC82C2A /* Base */,
+			);
+			name = LaunchScreenHSL.storyboard;
+			sourceTree = "<group>";
+		};
+		F52C6DF8DAF5286E8E3AABC2 /* LaunchScreenFSL.storyboard */ = {
+			isa = PBXVariantGroup;
+			children = (
+				5BC022237D31C9FD2D7AD7F3 /* Base */,
+			);
+			name = LaunchScreenFSL.storyboard;
+			sourceTree = "<group>";
+		};
 /* End PBXVariantGroup section */
 
 /* Begin XCBuildConfiguration section */
@@ -531,6 +555,7 @@
 			baseConfigurationReference = 7AFA3C8E1D35360C0083082E /* Release.xcconfig */;
 			buildSettings = {
 				APP_DISPLAY_NAME = "League Hub";
+				APP_LAUNCH_STORYBOARD = LaunchScreen;
 				APP_LINK_HOST = leaguehub.ca;
 				FIREBASE_PLIST_PATH = "$(SRCROOT)/Runner/GoogleService-Info.plist";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
@@ -720,6 +745,7 @@
 			baseConfigurationReference = 9740EEB21CF90195004384FC /* Debug.xcconfig */;
 			buildSettings = {
 				APP_DISPLAY_NAME = "League Hub";
+				APP_LAUNCH_STORYBOARD = LaunchScreen;
 				APP_LINK_HOST = leaguehub.ca;
 				FIREBASE_PLIST_PATH = "$(SRCROOT)/Runner/GoogleService-Info.plist";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
@@ -749,6 +775,7 @@
 			baseConfigurationReference = 7AFA3C8E1D35360C0083082E /* Release.xcconfig */;
 			buildSettings = {
 				APP_DISPLAY_NAME = "League Hub";
+				APP_LAUNCH_STORYBOARD = LaunchScreen;
 				APP_LINK_HOST = leaguehub.ca;
 				FIREBASE_PLIST_PATH = "$(SRCROOT)/Runner/GoogleService-Info.plist";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
@@ -834,6 +861,7 @@
 			baseConfigurationReference = AD8CF1608C78BC8E87DA8D22 /* Debug-leaguehub.xcconfig */;
 			buildSettings = {
 				APP_DISPLAY_NAME = "League Hub";
+				APP_LAUNCH_STORYBOARD = LaunchScreen;
 				APP_LINK_HOST = leaguehub.ca;
 				FIREBASE_PLIST_PATH = "$(SRCROOT)/Runner/GoogleService-Info.plist";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
@@ -935,6 +963,7 @@
 			baseConfigurationReference = B1DDF3EB87E86F58E19FB55C /* Release-leaguehub.xcconfig */;
 			buildSettings = {
 				APP_DISPLAY_NAME = "League Hub";
+				APP_LAUNCH_STORYBOARD = LaunchScreen;
 				APP_LINK_HOST = leaguehub.ca;
 				FIREBASE_PLIST_PATH = "$(SRCROOT)/Runner/GoogleService-Info.plist";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
@@ -1031,6 +1060,7 @@
 			baseConfigurationReference = FB623077D69890F2B31628DC /* Profile-leaguehub.xcconfig */;
 			buildSettings = {
 				APP_DISPLAY_NAME = "League Hub";
+				APP_LAUNCH_STORYBOARD = LaunchScreen;
 				APP_LINK_HOST = leaguehub.ca;
 				FIREBASE_PLIST_PATH = "$(SRCROOT)/Runner/GoogleService-Info.plist";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
@@ -1132,6 +1162,7 @@
 			baseConfigurationReference = 495896B369F5E51A98B8BEB7 /* Debug-hsl.xcconfig */;
 			buildSettings = {
 				APP_DISPLAY_NAME = "HSL Portal";
+				APP_LAUNCH_STORYBOARD = LaunchScreenHSL;
 				APP_LINK_HOST = hsl.leaguehub.ca;
 				FIREBASE_PLIST_PATH = "$(SRCROOT)/Runner/Firebase/hsl/GoogleService-Info.plist";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIconHSL;
@@ -1232,6 +1263,7 @@
 			baseConfigurationReference = 30FCD730D2C3D432505B878A /* Release-hsl.xcconfig */;
 			buildSettings = {
 				APP_DISPLAY_NAME = "HSL Portal";
+				APP_LAUNCH_STORYBOARD = LaunchScreenHSL;
 				APP_LINK_HOST = hsl.leaguehub.ca;
 				FIREBASE_PLIST_PATH = "$(SRCROOT)/Runner/Firebase/hsl/GoogleService-Info.plist";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIconHSL;
@@ -1327,6 +1359,7 @@
 			baseConfigurationReference = 2CD30DF4EA0634394104DB2F /* Profile-hsl.xcconfig */;
 			buildSettings = {
 				APP_DISPLAY_NAME = "HSL Portal";
+				APP_LAUNCH_STORYBOARD = LaunchScreenHSL;
 				APP_LINK_HOST = hsl.leaguehub.ca;
 				FIREBASE_PLIST_PATH = "$(SRCROOT)/Runner/Firebase/hsl/GoogleService-Info.plist";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIconHSL;
@@ -1427,6 +1460,7 @@
 			baseConfigurationReference = 99507D20980AA52D10D29EC9 /* Debug-fsl.xcconfig */;
 			buildSettings = {
 				APP_DISPLAY_NAME = "FSL Portal";
+				APP_LAUNCH_STORYBOARD = LaunchScreenFSL;
 				APP_LINK_HOST = fsl.leaguehub.ca;
 				FIREBASE_PLIST_PATH = "$(SRCROOT)/Runner/Firebase/fsl/GoogleService-Info.plist";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIconFSL;
@@ -1527,6 +1561,7 @@
 			baseConfigurationReference = C8F6848B3F5D9C4E4BCF409C /* Release-fsl.xcconfig */;
 			buildSettings = {
 				APP_DISPLAY_NAME = "FSL Portal";
+				APP_LAUNCH_STORYBOARD = LaunchScreenFSL;
 				APP_LINK_HOST = fsl.leaguehub.ca;
 				FIREBASE_PLIST_PATH = "$(SRCROOT)/Runner/Firebase/fsl/GoogleService-Info.plist";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIconFSL;
@@ -1622,6 +1657,7 @@
 			baseConfigurationReference = 2C4FABC948CB239750D7B496 /* Profile-fsl.xcconfig */;
 			buildSettings = {
 				APP_DISPLAY_NAME = "FSL Portal";
+				APP_LAUNCH_STORYBOARD = LaunchScreenFSL;
 				APP_LINK_HOST = fsl.leaguehub.ca;
 				FIREBASE_PLIST_PATH = "$(SRCROOT)/Runner/Firebase/fsl/GoogleService-Info.plist";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIconFSL;

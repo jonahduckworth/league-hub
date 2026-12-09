@@ -30,7 +30,7 @@ class PrivacySecurityScreen extends ConsumerWidget {
         title: 'Privacy & Security',
         leadingIcon: Icons.lock_outline,
         leadingImageUrl: headerLeague?.logoUrl,
-        leadingLabel: headerLeague?.name ?? 'League Hub',
+        leadingLabel: headerLeagueLabel(headerLeague),
         showBackButton: true,
       ),
       child: ListView(

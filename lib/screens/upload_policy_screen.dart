@@ -319,7 +319,7 @@ class _UploadPolicyScreenState extends ConsumerState<UploadPolicyScreen> {
         title: 'Upload Policy',
         leadingIcon: Icons.folder_copy_outlined,
         leadingImageUrl: headerLeague?.logoUrl,
-        leadingLabel: headerLeague?.name ?? 'League Hub',
+        leadingLabel: headerLeagueLabel(headerLeague),
         showBackButton: true,
         backIcon: Icons.close,
       ),

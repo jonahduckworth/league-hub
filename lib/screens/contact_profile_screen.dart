@@ -40,7 +40,7 @@ class ContactProfileScreen extends ConsumerWidget {
         title: 'Profile',
         leadingIcon: Icons.person_outline_rounded,
         leadingImageUrl: headerLeague?.logoUrl,
-        leadingLabel: headerLeague?.name ?? 'League Hub',
+        leadingLabel: headerLeagueLabel(headerLeague),
         showBackButton: true,
         backFallbackLocation: '/contacts',
       ),

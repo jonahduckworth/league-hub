@@ -70,7 +70,7 @@ class _PolicyScreenState extends ConsumerState<PolicyScreen> {
         showBackButton: true,
         leadingIcon: Icons.folder_copy_outlined,
         leadingImageUrl: headerLeague?.logoUrl,
-        leadingLabel: headerLeague?.name ?? 'League Hub',
+        leadingLabel: headerLeagueLabel(headerLeague),
         title: 'Policy',
       ),
       stickyContent: Column(

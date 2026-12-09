@@ -59,7 +59,7 @@ class _AnnouncementDetailScreenState
         header: AppShellHeader(
           title: 'Announcement',
           leadingIcon: Icons.campaign_outlined,
-          leadingLabel: 'League Hub',
+          leadingLabel: headerLeagueLabel(null),
           showBackButton: true,
           onBack: dashboardBack,
         ),
@@ -72,7 +72,7 @@ class _AnnouncementDetailScreenState
         header: AppShellHeader(
           title: 'Announcement',
           leadingIcon: Icons.campaign_outlined,
-          leadingLabel: 'League Hub',
+          leadingLabel: headerLeagueLabel(null),
           showBackButton: true,
           onBack: dashboardBack,
         ),
@@ -117,7 +117,7 @@ class _AnnouncementDetailScreenState
         title: 'Announcement',
         leadingIcon: Icons.campaign_outlined,
         leadingImageUrl: headerLeague?.logoUrl,
-        leadingLabel: headerLeague?.name ?? 'League Hub',
+        leadingLabel: headerLeagueLabel(headerLeague),
         showBackButton: true,
         onBack: dashboardBack,
         actions: [

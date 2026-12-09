@@ -123,21 +123,27 @@ void main() {
   });
 
   test('branded portals keep their launcher icon on direct settings links', () {
-    final user = _user(role: UserRole.staff, orgId: 'silent-ice-hsl');
+    for (final brand in [PortalBrand.hsl, PortalBrand.fsl]) {
+      final user = _user(role: UserRole.staff, orgId: brand.organizationId);
+      final portal = PortalConfiguration(
+        brand: brand,
+        configuredOrganizationId: brand.organizationId,
+      );
+      expect(
+        routeRedirectForAuthState(
+          isLoggedIn: true,
+          location: '/settings/app-icon',
+          user: user,
+          portal: portal,
+        ),
+        '/settings',
+      );
+    }
     expect(
       routeRedirectForAuthState(
         isLoggedIn: true,
         location: '/settings/app-icon',
-        user: user,
-        portal: _hsl,
-      ),
-      '/settings',
-    );
-    expect(
-      routeRedirectForAuthState(
-        isLoggedIn: true,
-        location: '/settings/app-icon',
-        user: user,
+        user: _user(role: UserRole.staff, orgId: 'jphl'),
       ),
       isNull,
     );

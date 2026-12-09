@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import '../core/league_branding.dart';
 import '../core/portal_configuration.dart';
 import '../core/theme.dart';
@@ -13,6 +14,10 @@ import '../widgets/app_glass.dart';
 import '../widgets/app_shell_header.dart';
 import '../widgets/app_shell_scaffold.dart';
 import '../widgets/app_motion.dart';
+
+final _installedVersionProvider = FutureProvider.autoDispose<String>(
+  (ref) async => (await PackageInfo.fromPlatform()).version,
+);
 
 class SettingsNavigationItem {
   final IconData icon;
@@ -111,7 +116,7 @@ class SettingsScreen extends ConsumerWidget {
         showBackButton: true,
         leadingIcon: Icons.settings_outlined,
         leadingImageUrl: headerLeague?.logoUrl,
-        leadingLabel: headerLeague?.name ?? 'League Hub',
+        leadingLabel: headerLeagueLabel(headerLeague),
         title: 'Settings',
       ),
       child: user == null
@@ -214,6 +219,11 @@ class _SettingsContent extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final pendingInviteCount = ref.watch(pendingInviteCountProvider);
+    final brand = PortalConfiguration.current.brand;
+    final version = ref.watch(_installedVersionProvider).valueOrNull;
+    final appNameAndVersion = version == null || version.isEmpty
+        ? brand.displayName
+        : '${brand.displayName} v$version';
     final ps = ref.read(permissionServiceProvider);
     final visibleTiles = ps.visibleSettingsTiles(user);
     final administrationItems = buildAdministrationSettingsItems(
@@ -221,7 +231,7 @@ class _SettingsContent extends ConsumerWidget {
       pendingInviteCount: pendingInviteCount,
     );
     final preferenceItems = buildPreferenceSettingsItems(
-      includeAppIcon: !PortalConfiguration.current.brand.isBranded,
+      includeAppIcon: !brand.isBranded,
     );
     final showAdministrationSection =
         shouldShowAdministrationSettings(visibleTiles);
@@ -286,10 +296,13 @@ class _SettingsContent extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: 24),
-        const Center(
-            child: Text('League Hub v1.0.0',
-                style:
-                    TextStyle(fontSize: 12, color: AppGlassColors.inkMuted))),
+        Center(
+          child: Text(
+            appNameAndVersion,
+            style:
+                const TextStyle(fontSize: 12, color: AppGlassColors.inkMuted),
+          ),
+        ),
       ],
     );
   }

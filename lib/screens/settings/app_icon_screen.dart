@@ -90,7 +90,7 @@ class _AppIconScreenState extends ConsumerState<AppIconScreen> {
         title: 'App Icon',
         leadingIcon: Icons.apps_outlined,
         leadingImageUrl: headerLeague?.logoUrl,
-        leadingLabel: headerLeague?.name ?? 'League Hub',
+        leadingLabel: headerLeagueLabel(headerLeague),
         showBackButton: true,
         actions: [
           if (canEdit)

@@ -74,7 +74,7 @@ class PdfViewerScreen extends StatefulWidget {
   final String pdfUrl;
   final String title;
   final List<Widget> actions;
-  final String leagueName;
+  final String? leagueName;
   final String? leagueLogoUrl;
   final PdfDownloadCallback? downloadPdf;
   final PdfContentBuilder? pdfContentBuilder;
@@ -85,7 +85,7 @@ class PdfViewerScreen extends StatefulWidget {
     required this.pdfUrl,
     required this.title,
     this.actions = const [],
-    this.leagueName = 'League Hub',
+    this.leagueName,
     this.leagueLogoUrl,
     this.downloadPdf,
     this.pdfContentBuilder,
