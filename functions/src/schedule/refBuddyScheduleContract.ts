@@ -289,3 +289,54 @@ export function prepareScheduleSnapshot(value: unknown, config: ScheduleIntegrat
   });
   return { events, sourceAsOf, generatedAt, expiresAt, receiptSHA256, projectionSHA256 };
 }
+
+// v1 has no separately attested score retraction or score revision. Preserve
+// a published final across an otherwise identical schedule-only refresh; hold
+// conflicts instead of allowing schedule freshness to overwrite a score.
+export function preserveRefBuddyResult(
+  incoming: ReturnType<typeof prepareScheduleSnapshot>["events"][number],
+  existing: unknown,
+) {
+  if (existing == null) return incoming;
+  const prior = object(existing);
+  const sameArray = (value: unknown, expected: string[]) =>
+    Array.isArray(value) && value.length === expected.length &&
+    value.every((item, index) => item === expected[index]);
+  if (prior.source !== "ref_buddy" || prior.sourceSeasonId !== incoming.sourceSeasonId ||
+      prior.sourceUid !== incoming.sourceUid || prior.sourceGameId !== incoming.sourceGameId ||
+      prior.firstTeamId !== incoming.firstTeamId || prior.secondTeamId !== incoming.secondTeamId ||
+      !sameArray(prior.teamIds, incoming.teamIds) || !sameArray(prior.hubIds, incoming.hubIds) ||
+      !sameArray(prior.leagueIds, incoming.leagueIds)) {
+    throw new ScheduleHold("Existing Ref Buddy game has conflicting source identity.");
+  }
+  if (prior.status !== "final") {
+    if (prior.sourceStatus === "final") throw new ScheduleHold("Stored Ref Buddy result is inconsistent.");
+    return incoming;
+  }
+  const firstScore = score(prior.firstScore);
+  const secondScore = score(prior.secondScore);
+  if (prior.isActive !== true || prior.sourceStatus !== "final" || firstScore === null || secondScore === null) {
+    throw new ScheduleHold("Stored Ref Buddy result is incomplete.");
+  }
+  // Firestore stores timestamps as Timestamp, while offline contract tests use Date.
+  const priorMillis = (value: unknown): number => {
+    if (value instanceof Date) return value.getTime();
+    if (value && typeof value === "object" && "toMillis" in value && typeof value.toMillis === "function") {
+      return value.toMillis();
+    }
+    return Number.NaN;
+  };
+  if (priorMillis(prior.startsAt) !== incoming.startsAt.getTime() ||
+      priorMillis(prior.endsAt) !== incoming.endsAt.getTime() ||
+      prior.location !== incoming.location || prior.timezone !== incoming.timezone) {
+    throw new ScheduleHold("Published Ref Buddy final has conflicting time or venue.");
+  }
+  if (incoming.status === "scheduled" && incoming.sourceStatus === "scheduled" &&
+      incoming.firstScore === null && incoming.secondScore === null) {
+    return {...incoming, status: "final" as const, sourceStatus: "final" as const, firstScore, secondScore};
+  }
+  if (incoming.status === "final" && incoming.firstScore === firstScore && incoming.secondScore === secondScore) {
+    return incoming;
+  }
+  throw new ScheduleHold("Ref Buddy final correction or withdrawal needs separate score evidence.");
+}

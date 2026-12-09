@@ -2,6 +2,7 @@ const assert = require("node:assert/strict");
 const test = require("node:test");
 const {
   prepareScheduleSnapshot,
+  preserveRefBuddyResult,
   readScheduleIntegration,
   refBuddyScheduleGameLimit,
   refBuddyScheduleSchema,
@@ -234,3 +235,41 @@ test("uses separate attested offsets at both boundaries when an interval crosses
   assert.equal(game.localStartTime, "00:30");
   assert.equal(game.localEndTime, "01:00");
 });
+for (const [brand, firstScore, secondScore] of [["hsl", 0, 3], ["fsl", 9, 0]]) {
+  test(`${brand} preserves a published final and holds unverified result changes`, () => {
+    const org = organization();
+    org.portalBrand = brand;
+    org.refBuddyScheduleIntegration.brand = brand;
+    const config = readScheduleIntegration(org, brand);
+    const asEvent = (properties = {}) => {
+      const payload = snapshot(config);
+      Object.assign(payload.games[0], properties);
+      return prepareScheduleSnapshot(payload, config, now).events[0];
+    };
+    const final = asEvent({status: "final", homeScore: firstScore, awayScore: secondScore});
+    const stored = {
+      ...final,
+      startsAt: {toMillis: () => final.startsAt.getTime()},
+      endsAt: {toMillis: () => final.endsAt.getTime()},
+    };
+    const scheduled = asEvent();
+    assert.equal(preserveRefBuddyResult(scheduled, undefined).firstScore, null);
+    assert.equal(preserveRefBuddyResult(scheduled, undefined).secondScore, null);
+    const retained = preserveRefBuddyResult(scheduled, stored);
+    assert.deepEqual(retained, final);
+    assert.deepEqual(preserveRefBuddyResult(scheduled, retained), final);
+    assert.deepEqual(preserveRefBuddyResult(final, retained), final);
+
+    const cancelled = asEvent({status: "cancelled"});
+    assert.equal(preserveRefBuddyResult(cancelled, scheduled).isActive, false);
+    assert.throws(() => preserveRefBuddyResult(cancelled, stored), /separate score evidence/);
+    assert.throws(() => preserveRefBuddyResult(
+      asEvent({status: "final", homeScore: firstScore + 1, awayScore: secondScore}), stored,
+    ), /separate score evidence/);
+    assert.throws(() => preserveRefBuddyResult(
+      asEvent({venue: "Different Arena"}), stored,
+    ), /conflicting time or venue/);
+    assert.throws(() => preserveRefBuddyResult(scheduled, {...stored, sourceUid: "different-game"}),
+      /conflicting source identity/);
+  });
+}

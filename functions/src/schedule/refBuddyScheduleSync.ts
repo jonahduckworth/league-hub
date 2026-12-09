@@ -9,6 +9,7 @@ import {
   ScheduleHold,
   ScheduleIntegration,
   prepareScheduleSnapshot,
+  preserveRefBuddyResult,
   readScheduleIntegration,
   refBuddyScheduleGameLimit,
   refBuddyScheduleSchema,
@@ -111,7 +112,20 @@ async function syncPortalSchedule(orgId: string, brand: PortalBrand): Promise<vo
           isActive: current.get("isActive"),
         }, config.scope.seasonId, incomingIds.has(current.id));
       }
-      for (const {id: eventId, ...event} of snapshot.events) {
+      const currentById = new Map(existing.docs.map((current) => [current.id, current.data()] as const));
+      // A canonical game may have moved across the previous query bounds.
+      // Read incoming document IDs not returned by the window before any writes.
+      const missingRefs = snapshot.events
+        .filter(({id}) => !currentById.has(id))
+        .map(({id}) => eventCollection.doc(id));
+      if (missingRefs.length > 0) {
+        for (const current of await transaction.getAll(...missingRefs)) {
+          const data = current.data();
+          if (data) currentById.set(current.id, data);
+        }
+      }
+      const published = snapshot.events.map((event) => preserveRefBuddyResult(event, currentById.get(event.id)));
+      for (const {id: eventId, ...event} of published) {
         transaction.set(eventCollection.doc(eventId), {
           ...event,
           orgId,
