@@ -181,7 +181,7 @@ class _UserManagementScreenState extends ConsumerState<UserManagementScreen> {
           Expanded(
             child: TextField(
               controller: _searchController,
-              cursorColor: AppGlassColors.aqua,
+              cursorColor: AppGlassColors.accent,
               textInputAction: TextInputAction.search,
               style: const TextStyle(
                 color: AppGlassColors.ink,
@@ -307,7 +307,7 @@ class _UserCard extends ConsumerWidget {
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         fontSize: 13,
-                        color: AppGlassColors.aqua,
+                        color: AppGlassColors.accent,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -446,14 +446,14 @@ class _InvitationTile extends StatelessWidget {
             width: 44,
             height: 44,
             decoration: BoxDecoration(
-              color: AppGlassColors.aqua.withValues(alpha: 0.16),
+              color: AppGlassColors.accent.withValues(alpha: 0.16),
               shape: BoxShape.circle,
               border: Border.all(
-                color: AppGlassColors.aqua.withValues(alpha: 0.26),
+                color: AppGlassColors.accent.withValues(alpha: 0.26),
               ),
             ),
             child: const Icon(Icons.mail_outline,
-                color: AppGlassColors.aqua, size: 21),
+                color: AppGlassColors.accent, size: 21),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -673,7 +673,7 @@ class _InviteUserScreenState extends ConsumerState<InviteUserScreen> {
                           fontFamily: 'monospace',
                           fontSize: 14,
                           fontWeight: FontWeight.bold,
-                          color: AppGlassColors.aqua,
+                          color: AppGlassColors.accent,
                         ),
                       ),
                     ),
@@ -831,7 +831,7 @@ class _InviteUserScreenState extends ConsumerState<InviteUserScreen> {
       return const Center(
           child: Padding(
         padding: EdgeInsets.all(16),
-        child: CircularProgressIndicator(color: AppGlassColors.aqua),
+        child: CircularProgressIndicator(color: AppGlassColors.accent),
       ));
     }
     if (availableHubs.isEmpty) {
@@ -895,7 +895,7 @@ class _InviteUserScreenState extends ConsumerState<InviteUserScreen> {
       return const Center(
         child: Padding(
           padding: EdgeInsets.all(16),
-          child: CircularProgressIndicator(color: AppGlassColors.aqua),
+          child: CircularProgressIndicator(color: AppGlassColors.accent),
         ),
       );
     }
@@ -937,7 +937,7 @@ class _InviteUserScreenState extends ConsumerState<InviteUserScreen> {
                 iconName: team.iconName,
                 fallbackIcon: Icons.groups_2_outlined,
                 size: 34,
-                color: AppGlassColors.aqua,
+                color: AppGlassColors.accent,
               ),
               title: team.name,
               subtitle: _teamMeta(team, _allHubs),
@@ -1055,7 +1055,7 @@ class _GlassInviteButton extends StatelessWidget {
       child: const Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.person_add_outlined, color: AppGlassColors.aqua, size: 21),
+          Icon(Icons.person_add_outlined, color: AppGlassColors.accent, size: 21),
           SizedBox(width: 10),
           Text(
             'Invite User',
@@ -1094,7 +1094,7 @@ class _GlassFilterChip extends StatelessWidget {
           ? const LiquidGlassSettings(
               thickness: 38,
               blur: 7,
-              glassColor: Color(0x3324DCCB),
+              glassColor: AppGlassColors.filterSelection,
               lightIntensity: 1.25,
               saturation: 1.2,
               refractiveIndex: 1.18,
@@ -1105,12 +1105,12 @@ class _GlassFilterChip extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (selected) ...[
-            const Icon(Icons.check, color: AppGlassColors.aqua, size: 16),
+            const Icon(Icons.check, color: AppGlassColors.accent, size: 16),
             const SizedBox(width: 7),
           ],
           DefaultTextStyle(
             style: TextStyle(
-              color: selected ? AppGlassColors.aqua : AppGlassColors.inkMuted,
+              color: selected ? AppGlassColors.accent : AppGlassColors.inkMuted,
               fontWeight: selected ? FontWeight.w800 : FontWeight.w700,
               fontSize: 13,
             ),

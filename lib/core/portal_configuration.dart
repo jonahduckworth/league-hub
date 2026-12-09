@@ -76,6 +76,21 @@ class PortalConfiguration {
   bool get isConfigured =>
       !brand.isBranded || configuredOrganizationId == brand.organizationId;
 
+  String? bundledCrestAssetForUrl(String? imageUrl) {
+    if (!isConfigured) return null;
+
+    final crestPath = switch (brand) {
+      PortalBrand.leagueHub => null,
+      PortalBrand.hsl => '/portal-hsl.png',
+      PortalBrand.fsl => '/portal-fsl.png',
+    };
+
+    return crestPath != null &&
+            imageUrl?.trim() == 'https://${brand.host}$crestPath'
+        ? brand.iconAssetPath
+        : null;
+  }
+
   int? get appStoreId {
     if (!brand.isBranded) return leagueHubAppStoreId;
 

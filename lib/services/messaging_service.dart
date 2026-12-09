@@ -8,6 +8,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter/material.dart';
 import '../core/constants.dart';
+import '../core/portal_configuration.dart';
 
 abstract interface class PushTokenProvider {
   Future<void> setAutoInitEnabled(bool enabled);
@@ -40,6 +41,11 @@ class FirebasePushTokenProvider implements PushTokenProvider {
 
 /// Handles FCM token management, notification display, and deep linking.
 class MessagingService {
+  static const _androidChannelId = 'league_hub_default';
+
+  static String get _notificationAppName =>
+      PortalConfiguration.current.brand.displayName;
+
   final FirebaseMessaging _messaging;
   final PushTokenProvider _tokenProvider;
   final FirebaseFirestore _db;
@@ -139,10 +145,10 @@ class MessagingService {
     );
 
     // Create Android notification channel.
-    const channel = AndroidNotificationChannel(
-      'league_hub_default',
-      'League Hub Notifications',
-      description: 'Default notification channel for League Hub',
+    final channel = AndroidNotificationChannel(
+      _androidChannelId,
+      '$_notificationAppName Notifications',
+      description: 'Default notification channel for $_notificationAppName',
       importance: Importance.high,
     );
 
@@ -391,16 +397,17 @@ class MessagingService {
       notification.hashCode,
       notification.title,
       notification.body,
-      const NotificationDetails(
+      NotificationDetails(
         android: AndroidNotificationDetails(
-          'league_hub_default',
-          'League Hub Notifications',
-          channelDescription: 'Default notification channel for League Hub',
+          _androidChannelId,
+          '$_notificationAppName Notifications',
+          channelDescription:
+              'Default notification channel for $_notificationAppName',
           importance: Importance.high,
           priority: Priority.high,
           icon: '@mipmap/ic_launcher',
         ),
-        iOS: DarwinNotificationDetails(
+        iOS: const DarwinNotificationDetails(
           presentAlert: true,
           presentBadge: true,
           presentSound: true,

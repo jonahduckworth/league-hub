@@ -6,6 +6,8 @@ import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../core/design_system.dart';
 import '../core/league_branding.dart';
+import '../core/portal_configuration.dart';
+import '../core/portal_palette.dart' show DashboardColors;
 import '../core/utils.dart';
 import '../models/announcement.dart';
 import '../models/app_user.dart';
@@ -78,7 +80,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final leagues = leaguesAsync.valueOrNull ?? [];
     final showLeagueFilter = leagues.length > 1;
     final headerLeague = resolveHeaderLeague(leagues, _selectedLeagueId);
-    final headerLabel = headerLeague?.name ?? org?.name ?? 'League Hub';
+    final headerLabel =
+        headerLeagueLabel(headerLeague, organizationName: org?.name);
     final topContentPadding = appShellTopPadding(
       context,
       stickyHeight: showLeagueFilter ? 38 : 0,
@@ -94,8 +97,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       header: AppShellHeader(
         title: headerLabel,
         content: _GreetingRow(
-          leagueLogoUrl: headerLeague?.logoUrl,
-          leagueLabel: headerLeague?.name ?? headerLabel,
+          leagueLogoUrl:
+              headerLeague == null ? org?.logoUrl : headerLeague.logoUrl,
+          leagueLabel: headerLabel,
         ),
       ),
       stickyContent: showLeagueFilter
@@ -108,7 +112,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       child: RefreshIndicator(
         key: const ValueKey('home-refresh-indicator'),
         onRefresh: _refreshHome,
-        color: AppGlassColors.aqua,
+        color: AppGlassColors.accent,
         backgroundColor: AppGlassColors.pageMid,
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(
@@ -193,7 +197,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         icon: Icons.folder_copy_outlined,
         label: 'Policy',
         subtitle: 'Files and rules',
-        accentColor: AppGlassColors.aqua,
+        accentColor: AppGlassColors.accent,
         height: tileHeight,
         onTap: () => context.go('/policy'),
       ),
@@ -384,8 +388,8 @@ Future<void> _waitForDashboardRefresh<T>(Future<T> operation) async {
 }
 
 class _NextGameCard extends StatelessWidget {
-  static const _ink = Color(0xFF061D3A);
-  static const _mutedInk = Color(0xFF34516F);
+  static const _ink = DashboardColors.scheduleInk;
+  static const _mutedInk = DashboardColors.scheduleMutedInk;
 
   final ScheduleEvent? event;
   final int upcomingCount;
@@ -429,7 +433,7 @@ class _NextGameCard extends StatelessWidget {
                   overlayKey: ValueKey('next-game-active-overlay'),
                   assetPath: 'assets/dashboard/upcoming_games_active.jpg',
                   alignment: Alignment.centerRight,
-                  borderColor: Color(0x803A5875),
+                  borderColor: DashboardColors.scheduleBorder,
                 ),
               ),
               ConstrainedBox(
@@ -552,7 +556,7 @@ class _NextGameCard extends StatelessWidget {
                 overlayKey: const ValueKey('next-game-empty-overlay'),
                 assetPath: 'assets/dashboard/upcoming_games_empty.jpg',
                 alignment: Alignment.centerRight,
-                borderColor: const Color(0x803A5875),
+                borderColor: DashboardColors.scheduleBorder,
                 overlay: LinearGradient(
                   begin: Alignment.centerLeft,
                   end: Alignment.centerRight,
@@ -906,10 +910,10 @@ class _LeagueLogoQuickLinkIcon extends StatelessWidget {
         width: 42,
         height: 42,
         decoration: BoxDecoration(
-          color: AppGlassColors.aqua.withValues(alpha: 0.14),
+          color: AppGlassColors.accent.withValues(alpha: 0.14),
           shape: BoxShape.circle,
           border:
-              Border.all(color: AppGlassColors.aqua.withValues(alpha: 0.24)),
+              Border.all(color: AppGlassColors.accent.withValues(alpha: 0.24)),
         ),
         child: Center(
           child: Text(
@@ -928,9 +932,9 @@ class _LeagueLogoQuickLinkIcon extends StatelessWidget {
       width: 42,
       height: 42,
       decoration: BoxDecoration(
-        color: AppGlassColors.aqua.withValues(alpha: 0.14),
+        color: AppGlassColors.accent.withValues(alpha: 0.14),
         shape: BoxShape.circle,
-        border: Border.all(color: AppGlassColors.aqua.withValues(alpha: 0.22)),
+        border: Border.all(color: AppGlassColors.accent.withValues(alpha: 0.22)),
       ),
       child: ClipOval(
         child: Padding(
@@ -1036,7 +1040,7 @@ class _WeatherHomeTile extends ConsumerWidget {
           icon: Icons.my_location_outlined,
           title: 'Weather',
           subtitle: 'Locating...',
-          accentColor: AppGlassColors.aqua,
+          accentColor: AppGlassColors.accent,
         ),
       ),
       error: (error, _) {
@@ -1262,7 +1266,7 @@ Color _weatherAccentForCode(int code) {
     return AppGlassColors.inkSecondary;
   }
   if (code >= 95) return AppGlassColors.rose;
-  return AppGlassColors.aqua;
+  return AppGlassColors.accent;
 }
 
 class _HomeProfileCard extends StatelessWidget {
@@ -1296,11 +1300,7 @@ class _HomeProfileCard extends StatelessWidget {
         overlay: LinearGradient(
           begin: Alignment.centerLeft,
           end: Alignment.centerRight,
-          colors: [
-            Color(0xD9071428),
-            Color(0xA6081C35),
-            Color(0x33020A14),
-          ],
+          colors: DashboardColors.profileArtworkTint,
           stops: [0, 0.58, 1],
         ),
       ),
@@ -1383,6 +1383,8 @@ class _BorderlessLeagueMark extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hasImage = imageUrl != null && imageUrl!.trim().isNotEmpty;
+    final bundledCrest =
+        PortalConfiguration.current.bundledCrestAssetForUrl(imageUrl);
 
     return Semantics(
       image: hasImage,
@@ -1394,12 +1396,14 @@ class _BorderlessLeagueMark extends StatelessWidget {
         child: hasImage
             ? Padding(
                 padding: const EdgeInsets.all(AppSpacing.xxs),
-                child: CachedNetworkImage(
-                  imageUrl: imageUrl!,
-                  fit: BoxFit.contain,
-                  placeholder: (_, __) => _fallback(),
-                  errorWidget: (_, __, ___) => _fallback(),
-                ),
+                child: bundledCrest != null
+                    ? Image.asset(bundledCrest, fit: BoxFit.contain)
+                    : CachedNetworkImage(
+                        imageUrl: imageUrl!,
+                        fit: BoxFit.contain,
+                        placeholder: (_, __) => _fallback(),
+                        errorWidget: (_, __, ___) => _fallback(),
+                      ),
               )
             : _fallback(),
       ),
@@ -1441,11 +1445,7 @@ class _ProfileHeaderPlaceholder extends StatelessWidget {
               overlay: LinearGradient(
                 begin: Alignment.centerLeft,
                 end: Alignment.centerRight,
-                colors: [
-                  Color(0xD9071428),
-                  Color(0xA6081C35),
-                  Color(0x33020A14),
-                ],
+                colors: DashboardColors.profileArtworkTint,
                 stops: [0, 0.58, 1],
               ),
             ),

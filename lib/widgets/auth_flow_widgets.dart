@@ -163,10 +163,10 @@ class AuthTopBar extends StatelessWidget {
                     width: 27,
                     height: 27,
                     decoration: BoxDecoration(
-                      color: AppGlassColors.aqua.withValues(alpha: 0.13),
+                      color: AppGlassColors.accent.withValues(alpha: 0.13),
                       shape: BoxShape.circle,
                       border: Border.all(
-                        color: AppGlassColors.aqua.withValues(alpha: 0.24),
+                        color: AppGlassColors.accent.withValues(alpha: 0.24),
                       ),
                     ),
                     child: Icon(
@@ -256,7 +256,7 @@ class AuthSecondaryButton extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(icon, size: 18, color: AppGlassColors.aqua),
+          Icon(icon, size: 18, color: AppGlassColors.accent),
           const SizedBox(width: 10),
           Flexible(
             child: Text(
@@ -290,7 +290,7 @@ class AuthTextLink extends StatelessWidget {
   Widget build(BuildContext context) {
     return TextButton(
       onPressed: onTap,
-      style: TextButton.styleFrom(foregroundColor: AppGlassColors.aqua),
+      style: TextButton.styleFrom(foregroundColor: AppGlassColors.accent),
       child: Text(
         label,
         style: const TextStyle(
@@ -378,7 +378,7 @@ class AuthDialogSurface extends StatelessWidget {
                 TextButton(
                   onPressed: onCancel,
                   style: TextButton.styleFrom(
-                    foregroundColor: AppGlassColors.aqua,
+                    foregroundColor: AppGlassColors.accent,
                   ),
                   child: const Text('Cancel'),
                 ),

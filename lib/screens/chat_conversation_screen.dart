@@ -801,14 +801,14 @@ class _ChatConversationScreenState
                     fillColor: Colors.transparent,
                   ),
                   textSelectionTheme: const TextSelectionThemeData(
-                    cursorColor: AppGlassColors.aqua,
-                    selectionColor: Color(0x3367E8D4),
-                    selectionHandleColor: AppGlassColors.aqua,
+                    cursorColor: AppGlassColors.accent,
+                    selectionColor: AppGlassColors.selection,
+                    selectionHandleColor: AppGlassColors.accent,
                   ),
                 ),
                 child: TextField(
                   controller: _messageController,
-                  cursorColor: AppGlassColors.aqua,
+                  cursorColor: AppGlassColors.accent,
                   minLines: 1,
                   maxLines: 4,
                   style: const TextStyle(
@@ -859,7 +859,7 @@ class _ChatConversationScreenState
                       _editingMessageId != null ? Icons.check : Icons.send,
                       color: _editingMessageId != null
                           ? AppGlassColors.gold
-                          : AppGlassColors.aqua,
+                          : AppGlassColors.accent,
                       size: 21,
                     ),
             ),

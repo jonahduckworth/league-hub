@@ -66,7 +66,7 @@ class ProfileSummaryCard extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: detailSize,
-                    color: AppGlassColors.aqua,
+                    color: AppGlassColors.accent,
                     fontWeight: FontWeight.w700,
                   ),
                 ),

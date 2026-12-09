@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
@@ -331,7 +332,15 @@ class AuthService {
         await profileChanges?.cancel();
       },
     );
-    return controller.stream;
+    // Push registration writes to this document too. Emit changes to the
+    // verified profile without restarting the session for token-only writes.
+    return controller.stream.distinct(
+      (previous, next) =>
+          previous != null &&
+          next != null &&
+          previous.portalIdentityUid == next.portalIdentityUid &&
+          jsonEncode(previous.toJson()) == jsonEncode(next.toJson()),
+    );
   }
 
   Future<void> acceptPortalInvitation(

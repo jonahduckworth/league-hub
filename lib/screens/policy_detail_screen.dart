@@ -168,7 +168,7 @@ class _PolicyDetailScreenState extends ConsumerState<PolicyDetailScreen> {
           ImageViewerScreen(
             imageUrl: url,
             title: title ?? 'Image',
-            leagueName: headerLeague?.name ?? 'League Hub',
+            leagueName: headerLeagueLabel(headerLeague),
             leagueLogoUrl: headerLeague?.logoUrl,
             actions: [
               PolicyExportButton(policyId: widget.policyId, versionUrl: url)
@@ -186,7 +186,7 @@ class _PolicyDetailScreenState extends ConsumerState<PolicyDetailScreen> {
           PdfViewerScreen(
             pdfUrl: url,
             title: title ?? 'PDF',
-            leagueName: headerLeague?.name ?? 'League Hub',
+            leagueName: headerLeagueLabel(headerLeague),
             leagueLogoUrl: headerLeague?.logoUrl,
             actions: [
               PolicyExportButton(policyId: widget.policyId, versionUrl: url)
@@ -454,7 +454,7 @@ class _PolicyDetailScreenState extends ConsumerState<PolicyDetailScreen> {
         title: 'Policy',
         leadingIcon: Icons.folder_copy_outlined,
         leadingImageUrl: headerLeague?.logoUrl,
-        leadingLabel: headerLeague?.name ?? 'League Hub',
+        leadingLabel: headerLeagueLabel(headerLeague),
         showBackButton: true,
         actions: [
           PolicyExportButton(policyId: widget.policyId),
@@ -551,7 +551,7 @@ class _PolicyDetailScreenState extends ConsumerState<PolicyDetailScreen> {
                                 children: [
                                   _GlassBadge(
                                     policy.category,
-                                    AppGlassColors.aqua,
+                                    AppGlassColors.accent,
                                   ),
                                   _GlassBadge(
                                     policy.teamId != null
@@ -681,7 +681,7 @@ class _PolicyDetailScreenState extends ConsumerState<PolicyDetailScreen> {
       case 'xlsx':
       case 'xls':
       case 'csv':
-        return AppGlassColors.aqua;
+        return AppGlassColors.accent;
       case 'docx':
       case 'doc':
         return AppGlassColors.gold;
@@ -713,7 +713,7 @@ class _PolicyActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = isSecondary ? AppGlassColors.aqua : AppGlassColors.ink;
+    final accent = isSecondary ? AppGlassColors.accent : AppGlassColors.ink;
 
     return Opacity(
       opacity: onTap == null ? 0.72 : 1,
@@ -766,7 +766,7 @@ class _InlineProgress extends StatelessWidget {
         minHeight: 6,
         value: progress > 0 ? progress : null,
         backgroundColor: AppGlassColors.border,
-        valueColor: const AlwaysStoppedAnimation<Color>(AppGlassColors.aqua),
+        valueColor: const AlwaysStoppedAnimation<Color>(AppGlassColors.accent),
       ),
     );
   }
@@ -799,12 +799,12 @@ class _VersionTile extends StatelessWidget {
             height: 42,
             decoration: BoxDecoration(
               color: isLatest
-                  ? AppGlassColors.aqua.withValues(alpha: 0.16)
+                  ? AppGlassColors.accent.withValues(alpha: 0.16)
                   : AppGlassColors.inkMuted.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
                 color: isLatest
-                    ? AppGlassColors.aqua.withValues(alpha: 0.28)
+                    ? AppGlassColors.accent.withValues(alpha: 0.28)
                     : AppGlassColors.border,
               ),
             ),
@@ -815,7 +815,7 @@ class _VersionTile extends StatelessWidget {
                   fontSize: 12,
                   fontWeight: FontWeight.w800,
                   color: isLatest
-                      ? AppGlassColors.aqua
+                      ? AppGlassColors.accent
                       : AppGlassColors.inkSecondary,
                 ),
               ),
@@ -844,7 +844,7 @@ class _VersionTile extends StatelessWidget {
                     ),
                     if (isLatest) ...[
                       const SizedBox(width: 7),
-                      _GlassBadge('Latest', AppGlassColors.aqua),
+                      _GlassBadge('Latest', AppGlassColors.accent),
                     ],
                   ],
                 ),

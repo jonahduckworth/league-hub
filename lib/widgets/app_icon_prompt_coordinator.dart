@@ -221,7 +221,7 @@ Future<_AppIconPromptResult?> _showJphlAppIconPrompt(BuildContext context) {
                               onChanged: (value) => setDialogState(
                                 () => neverAskAgain = value ?? false,
                               ),
-                              activeColor: AppGlassColors.aqua,
+                              activeColor: AppGlassColors.accent,
                               checkColor: AppGlassColors.pageTop,
                             ),
                             const SizedBox(width: 4),
@@ -270,7 +270,7 @@ Future<_AppIconPromptResult?> _showJphlAppIconPrompt(BuildContext context) {
                             ),
                           ),
                           style: FilledButton.styleFrom(
-                            backgroundColor: AppGlassColors.aqua,
+                            backgroundColor: AppGlassColors.accent,
                             foregroundColor: AppGlassColors.pageTop,
                             minimumSize: const Size(44, 44),
                           ),

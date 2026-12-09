@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/design_system.dart';
+import '../core/portal_palette.dart' show DashboardColors;
 
 class DashboardEmptyScheduleState extends StatelessWidget {
   static const double maxTextScale = 1.4;
@@ -72,12 +73,12 @@ class _UpcomingCalendarMark extends StatelessWidget {
       width: 46,
       height: 46,
       decoration: const BoxDecoration(
-        color: Color(0xFFDCEAFF),
+        color: DashboardColors.calendarSurface,
         shape: BoxShape.circle,
       ),
       child: const Icon(
         Icons.calendar_month_outlined,
-        color: Color(0xFF1D5A9E),
+        color: DashboardColors.calendarInk,
         size: 25,
       ),
     );

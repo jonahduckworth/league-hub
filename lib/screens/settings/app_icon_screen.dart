@@ -90,7 +90,7 @@ class _AppIconScreenState extends ConsumerState<AppIconScreen> {
         title: 'App Icon',
         leadingIcon: Icons.apps_outlined,
         leadingImageUrl: headerLeague?.logoUrl,
-        leadingLabel: headerLeague?.name ?? 'League Hub',
+        leadingLabel: headerLeagueLabel(headerLeague),
         showBackButton: true,
         actions: [
           if (canEdit)
@@ -319,15 +319,15 @@ class _IconOptionRow extends StatelessWidget {
                 width: 26,
                 height: 26,
                 decoration: BoxDecoration(
-                  color: AppGlassColors.aqua.withValues(alpha: 0.18),
+                  color: AppGlassColors.accent.withValues(alpha: 0.18),
                   shape: BoxShape.circle,
                   border: Border.all(
-                    color: AppGlassColors.aqua.withValues(alpha: 0.34),
+                    color: AppGlassColors.accent.withValues(alpha: 0.34),
                   ),
                 ),
                 child: const Icon(
                   Icons.check,
-                  color: AppGlassColors.aqua,
+                  color: AppGlassColors.accent,
                   size: 16,
                 ),
               )

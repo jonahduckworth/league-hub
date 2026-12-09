@@ -319,7 +319,7 @@ class _UploadPolicyScreenState extends ConsumerState<UploadPolicyScreen> {
         title: 'Upload Policy',
         leadingIcon: Icons.folder_copy_outlined,
         leadingImageUrl: headerLeague?.logoUrl,
-        leadingLabel: headerLeague?.name ?? 'League Hub',
+        leadingLabel: headerLeagueLabel(headerLeague),
         showBackButton: true,
         backIcon: Icons.close,
       ),
@@ -550,15 +550,15 @@ class _FilePickerCard extends StatelessWidget {
                   width: 48,
                   height: 48,
                   decoration: BoxDecoration(
-                    color: AppGlassColors.aqua.withValues(alpha: 0.14),
+                    color: AppGlassColors.accent.withValues(alpha: 0.14),
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(
-                      color: AppGlassColors.aqua.withValues(alpha: 0.28),
+                      color: AppGlassColors.accent.withValues(alpha: 0.28),
                     ),
                   ),
                   child: const Icon(
                     Icons.insert_drive_file_outlined,
-                    color: AppGlassColors.aqua,
+                    color: AppGlassColors.accent,
                     size: 24,
                   ),
                 ),
@@ -625,7 +625,7 @@ class _UploadProgress extends StatelessWidget {
               value: hasProgress ? progress : null,
               backgroundColor: AppGlassColors.border,
               valueColor:
-                  const AlwaysStoppedAnimation<Color>(AppGlassColors.aqua),
+                  const AlwaysStoppedAnimation<Color>(AppGlassColors.accent),
             ),
           ),
           const SizedBox(height: 9),

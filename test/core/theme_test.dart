@@ -1,19 +1,44 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show appFlavor;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:league_hub/core/portal_palette.dart' show AppGlassColors;
 import 'package:league_hub/core/theme.dart';
 
 void main() {
   group('AppColors', () {
-    test('primary is dark blue', () {
-      expect(AppColors.primary, const Color(0xFF1A3A5C));
+    test('Material colors match the app flavor', () {
+      final expected = switch (appFlavor) {
+        'hsl' => (0xFF303238, 0xFF5A6069, 0xFF515862),
+        'fsl' => (0xFF961C38, 0xFFC43B56, 0xFFA62343),
+        _ => (0xFF1A3A5C, 0xFF2E75B6, 0xFF4DA3FF),
+      };
+      expect(
+        (AppColors.primary, AppColors.primaryLight, AppColors.accent),
+        (Color(expected.$1), Color(expected.$2), Color(expected.$3)),
+      );
     });
 
-    test('primaryLight is lighter blue', () {
-      expect(AppColors.primaryLight, const Color(0xFF2E75B6));
+    test('glass background and active controls match the app flavor', () {
+      final expected = switch (appFlavor) {
+        'hsl' => (0xFF101113, 0xFFDDE1E6),
+        'fsl' => (0xFF3B0C16, 0xFFFF9CA5),
+        _ => (0xFF061426, 0xFF67E8D4),
+      };
+      expect(AppGlassColors.pageMid, Color(expected.$1));
+      expect(AppGlassColors.accent, Color(expected.$2));
     });
 
-    test('accent is bright blue', () {
-      expect(AppColors.accent, const Color(0xFF4DA3FF));
+    test('glass text and controls contrast with the brightest background', () {
+      final backgroundLuminance = AppGlassColors.pageWarm.computeLuminance();
+      for (final foreground in [
+        AppGlassColors.ink,
+        AppGlassColors.inkMuted,
+        AppGlassColors.accent,
+      ]) {
+        final ratio = (foreground.computeLuminance() + 0.05) /
+            (backgroundLuminance + 0.05);
+        expect(ratio, greaterThanOrEqualTo(4.5));
+      }
     });
 
     test('background is light gray', () {
@@ -84,9 +109,9 @@ void main() {
       expect(theme.scaffoldBackgroundColor, AppColors.background);
     });
 
-    test('appBar uses shell black color', () {
+    test('appBar uses the flavor shell surface', () {
       final theme = AppTheme.lightTheme;
-      expect(theme.appBarTheme.backgroundColor, AppColors.shellBlack);
+      expect(theme.appBarTheme.backgroundColor, AppColors.shellSurface);
       expect(theme.appBarTheme.foregroundColor, Colors.white);
     });
 
@@ -107,10 +132,23 @@ void main() {
       expect(theme.inputDecorationTheme.fillColor, Colors.white);
     });
 
+    test('branded date picker actions use the light-surface accent', () {
+      final theme = AppTheme.lightTheme;
+      final expected =
+          appFlavor == 'hsl' || appFlavor == 'fsl' ? AppColors.primary : null;
+      expect(
+          theme.datePickerTheme.cancelButtonStyle?.foregroundColor?.resolve({}),
+          expected);
+      expect(
+          theme.datePickerTheme.confirmButtonStyle?.foregroundColor
+              ?.resolve({}),
+          expected);
+    });
+
     test('bottom nav bar uses glass accent for selected items', () {
       final theme = AppTheme.lightTheme;
       expect(theme.bottomNavigationBarTheme.selectedItemColor,
-          AppColors.glassAqua);
+          AppColors.glassAccent);
       expect(theme.bottomNavigationBarTheme.unselectedItemColor,
           AppColors.textMuted);
     });

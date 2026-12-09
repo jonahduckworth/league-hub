@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:league_hub/core/design_system.dart';
+import 'package:league_hub/core/portal_configuration.dart';
 import 'package:league_hub/widgets/app_motion.dart';
 
 void main() {
@@ -61,7 +62,8 @@ void main() {
   });
 
   group('AppMotionReveal', () {
-    testWidgets('reveals content with a quiet fade', (tester) async {
+    testWidgets('shows portal content immediately and fades League Hub content',
+        (tester) async {
       await tester.pumpWidget(
         const MaterialApp(
           home: AppMotionReveal(
@@ -76,12 +78,13 @@ void main() {
             matching: find.byType(Opacity),
           )
           .first;
-      expect(tester.widget<Opacity>(opacityFinder).opacity, 0);
+      final isBranded = PortalConfiguration.current.brand.isBranded;
+      expect(tester.widget<Opacity>(opacityFinder).opacity, isBranded ? 1 : 0);
 
       await tester.pump(AppMotion.standard * 0.25);
       expect(
         tester.widget<Opacity>(opacityFinder).opacity,
-        allOf(greaterThan(0), lessThan(0.5)),
+        isBranded ? 1 : allOf(greaterThan(0), lessThan(0.5)),
       );
 
       await tester.pumpAndSettle();

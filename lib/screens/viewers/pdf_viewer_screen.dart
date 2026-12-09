@@ -48,7 +48,9 @@ Widget _buildEmbeddedPdf(BuildContext context, String localPath) {
         offset: Offset(0, 3),
       ),
       loadingBannerBuilder: (context, bytesDownloaded, totalBytes) =>
-          const Center(child: CircularProgressIndicator()),
+          const Center(
+        child: CircularProgressIndicator(color: AppTheme.lightSurfaceAccent),
+      ),
       errorBannerBuilder: (context, error, stackTrace, documentRef) =>
           const Center(
         child: Padding(
@@ -72,7 +74,7 @@ class PdfViewerScreen extends StatefulWidget {
   final String pdfUrl;
   final String title;
   final List<Widget> actions;
-  final String leagueName;
+  final String? leagueName;
   final String? leagueLogoUrl;
   final PdfDownloadCallback? downloadPdf;
   final PdfContentBuilder? pdfContentBuilder;
@@ -83,7 +85,7 @@ class PdfViewerScreen extends StatefulWidget {
     required this.pdfUrl,
     required this.title,
     this.actions = const [],
-    this.leagueName = 'League Hub',
+    this.leagueName,
     this.leagueLogoUrl,
     this.downloadPdf,
     this.pdfContentBuilder,

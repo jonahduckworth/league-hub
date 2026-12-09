@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/league_branding.dart';
 import 'app_glass.dart';
 import 'app_shell_header.dart';
 
@@ -7,7 +8,7 @@ import 'app_shell_header.dart';
 /// stay inside the viewport rather than scrolling or covering the header.
 class DocumentViewerScaffold extends StatelessWidget {
   final String title;
-  final String leagueName;
+  final String? leagueName;
   final String? leagueLogoUrl;
   final IconData icon;
   final List<Widget> actions;
@@ -16,7 +17,7 @@ class DocumentViewerScaffold extends StatelessWidget {
   const DocumentViewerScaffold({
     super.key,
     required this.title,
-    this.leagueName = 'League Hub',
+    this.leagueName,
     this.leagueLogoUrl,
     this.icon = Icons.description_outlined,
     this.actions = const [],
@@ -37,7 +38,7 @@ class DocumentViewerScaffold extends StatelessWidget {
               title: title,
               leadingIcon: icon,
               leadingImageUrl: leagueLogoUrl,
-              leadingLabel: leagueName,
+              leadingLabel: leagueName ?? headerLeagueLabel(null),
               showBackButton: true,
               // Viewers are pushed on Navigator outside the GoRouter page stack.
               onBack: () => Navigator.of(context).maybePop(),

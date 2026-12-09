@@ -185,7 +185,7 @@ class _InfoCentreScreenState extends ConsumerState<InfoCentreScreen> {
                   fontWeight: FontWeight.w700)),
           const SizedBox(height: 4),
           Text(data.scopeLabel(item),
-              style: const TextStyle(color: AppGlassColors.aqua, fontSize: 13)),
+              style: const TextStyle(color: AppGlassColors.accent, fontSize: 13)),
           if (item.notes?.isNotEmpty ?? false)
             Padding(
               padding: const EdgeInsets.only(top: 12),
@@ -204,7 +204,7 @@ class _InfoCentreScreenState extends ConsumerState<InfoCentreScreen> {
               IconButton(
                   tooltip: 'Copy invite code',
                   onPressed: () => _copy(item.inviteCode!),
-                  icon: const Icon(Icons.copy, color: AppGlassColors.aqua)),
+                  icon: const Icon(Icons.copy, color: AppGlassColors.accent)),
             ]),
           if (item.hasPassword && item.canReveal)
             TextButton.icon(
@@ -266,7 +266,7 @@ class _InfoCentreScreenState extends ConsumerState<InfoCentreScreen> {
           title: 'Info Centre',
           leadingIcon: Icons.menu_book_outlined,
           leadingImageUrl: headerLeague?.logoUrl,
-          leadingLabel: headerLeague?.name ?? 'League Hub'),
+          leadingLabel: headerLeagueLabel(headerLeague)),
       child: state.when(
         loading: () => const AppLoadingState(label: 'Loading resources…'),
         error: (_, __) => AppErrorState(
@@ -297,7 +297,7 @@ class _InfoCentreScreenState extends ConsumerState<InfoCentreScreen> {
                         child: Row(
                           children: [
                             const Icon(Icons.location_on_outlined,
-                                color: AppGlassColors.aqua),
+                                color: AppGlassColors.accent),
                             const SizedBox(width: 12),
                             Expanded(
                               child: Column(
@@ -446,7 +446,7 @@ class _HubPickerSheetState extends State<_HubPickerSheet> {
                                     onPressed: () => Navigator.pop(context),
                                     child: const Text('Cancel',
                                         style: TextStyle(
-                                            color: AppGlassColors.aqua)),
+                                            color: AppGlassColors.accent)),
                                   ),
                                 ],
                               ),
@@ -526,7 +526,7 @@ class _HubPickerSheetState extends State<_HubPickerSheet> {
       selected: selected,
       child: Material(
         color: selected
-            ? AppGlassColors.aqua.withValues(alpha: 0.1)
+            ? AppGlassColors.accent.withValues(alpha: 0.1)
             : Colors.transparent,
         child: InkWell(
           key: ValueKey('info-hub-option-$id'),
@@ -560,7 +560,7 @@ class _HubPickerSheetState extends State<_HubPickerSheet> {
                 Icon(selected ? Icons.check_circle : Icons.circle_outlined,
                     size: 22,
                     color: selected
-                        ? AppGlassColors.aqua
+                        ? AppGlassColors.accent
                         : AppGlassColors.inkMuted),
               ],
             ),

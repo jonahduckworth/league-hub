@@ -327,7 +327,7 @@ class _UserDetailScreenState extends ConsumerState<UserDetailScreen> {
           backFallbackLocation: '/settings/users',
         ),
         child: const Center(
-          child: CircularProgressIndicator(color: AppGlassColors.aqua),
+          child: CircularProgressIndicator(color: AppGlassColors.accent),
         ),
       );
     }
@@ -465,7 +465,7 @@ class _UserDetailScreenState extends ConsumerState<UserDetailScreen> {
             name: user.displayName,
             imageUrl: user.avatarUrl,
             size: 64,
-            backgroundColor: AppGlassColors.aqua.withValues(alpha: 0.25),
+            backgroundColor: AppGlassColors.accent.withValues(alpha: 0.25),
           ),
           const SizedBox(width: 16),
           Expanded(
@@ -496,7 +496,7 @@ class _UserDetailScreenState extends ConsumerState<UserDetailScreen> {
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       fontSize: 14,
-                      color: AppGlassColors.aqua,
+                      color: AppGlassColors.accent,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -623,7 +623,7 @@ class _UserDetailScreenState extends ConsumerState<UserDetailScreen> {
       title: 'Hub Assignments',
       child: _hubsLoading
           ? const Center(
-              child: CircularProgressIndicator(color: AppGlassColors.aqua),
+              child: CircularProgressIndicator(color: AppGlassColors.accent),
             )
           : editableHubs.isEmpty
           ? const Text(
@@ -686,7 +686,7 @@ class _UserDetailScreenState extends ConsumerState<UserDetailScreen> {
       title: 'Team Assignments',
       child: _teamsLoading
           ? const Center(
-              child: CircularProgressIndicator(color: AppGlassColors.aqua),
+              child: CircularProgressIndicator(color: AppGlassColors.accent),
             )
           : _editHubIds.isEmpty
           ? const Text(
@@ -708,7 +708,7 @@ class _UserDetailScreenState extends ConsumerState<UserDetailScreen> {
                         iconName: team.iconName,
                         fallbackIcon: Icons.groups_2_outlined,
                         size: 34,
-                        color: AppGlassColors.aqua,
+                        color: AppGlassColors.accent,
                       ),
                       title: team.name,
                       subtitle: _teamMeta(team, _allHubs),
@@ -741,7 +741,7 @@ class _UserDetailScreenState extends ConsumerState<UserDetailScreen> {
   }
 
   Widget _buildDeactivateButton(AppUser user) {
-    final color = user.isActive ? AppGlassColors.rose : AppGlassColors.aqua;
+    final color = user.isActive ? AppGlassColors.rose : AppGlassColors.accent;
     return AppGlassSurface(
       onTap: _toggleActive,
       padding: const EdgeInsets.symmetric(vertical: 14),
@@ -826,7 +826,7 @@ class _HeaderTextAction extends StatelessWidget {
                 width: 16,
                 height: 16,
                 child: CircularProgressIndicator(
-                  color: AppGlassColors.aqua,
+                  color: AppGlassColors.accent,
                   strokeWidth: 2,
                 ),
               )
@@ -911,7 +911,7 @@ class _HubChip extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 6),
       child: Row(
         children: [
-          const Icon(Icons.location_city, size: 16, color: AppGlassColors.aqua),
+          const Icon(Icons.location_city, size: 16, color: AppGlassColors.accent),
           const SizedBox(width: 8),
           Text(
             hub?.name ?? hubId,
@@ -950,7 +950,7 @@ class _TeamChip extends StatelessWidget {
             iconName: team?.iconName,
             fallbackIcon: Icons.groups_2_outlined,
             size: 30,
-            color: AppGlassColors.aqua,
+            color: AppGlassColors.accent,
           ),
           const SizedBox(width: 10),
           Expanded(

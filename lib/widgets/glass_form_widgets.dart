@@ -79,7 +79,7 @@ class GlassTextFormField extends StatelessWidget {
           textInputAction: textInputAction,
           keyboardType: keyboardType,
           textCapitalization: textCapitalization,
-          cursorColor: AppGlassColors.aqua,
+          cursorColor: AppGlassColors.accent,
           style: const TextStyle(
             color: AppGlassColors.ink,
             fontSize: 15,
@@ -142,7 +142,7 @@ class GlassDropdownField<T> extends StatelessWidget {
           isExpanded: true,
           items: items,
           onChanged: onChanged,
-          dropdownColor: const Color(0xFF132238),
+          dropdownColor: AppGlassColors.dropdownSurface,
           borderRadius: BorderRadius.circular(18),
           iconEnabledColor: AppGlassColors.inkSecondary,
           iconDisabledColor: AppGlassColors.inkMuted,
@@ -291,8 +291,8 @@ class GlassChoiceChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final selectedColor = AppGlassColors.aqua.withValues(alpha: 0.13);
-    final selectedBorder = AppGlassColors.aqua.withValues(alpha: 0.34);
+    final selectedColor = AppGlassColors.accent.withValues(alpha: 0.13);
+    final selectedBorder = AppGlassColors.accent.withValues(alpha: 0.34);
 
     final chip = AppGlassSurface(
       height: height,
@@ -323,7 +323,7 @@ class GlassChoiceChip extends StatelessWidget {
                   icon,
                   size: 18,
                   color: selected
-                      ? AppGlassColors.aqua
+                      ? AppGlassColors.accent
                       : AppGlassColors.inkSecondary,
                 ),
                 const SizedBox(width: 8),
@@ -384,19 +384,19 @@ class GlassIconChoice extends StatelessWidget {
         curve: AppMotion.enter,
         decoration: BoxDecoration(
           color: selected
-              ? AppGlassColors.aqua.withValues(alpha: 0.13)
+              ? AppGlassColors.accent.withValues(alpha: 0.13)
               : Colors.transparent,
           borderRadius: BorderRadius.circular(18),
           border: Border.all(
             color: selected
-                ? AppGlassColors.aqua.withValues(alpha: 0.34)
+                ? AppGlassColors.accent.withValues(alpha: 0.34)
                 : Colors.transparent,
           ),
         ),
         child: Center(
           child: Icon(
             icon,
-            color: selected ? AppGlassColors.aqua : AppGlassColors.inkSecondary,
+            color: selected ? AppGlassColors.accent : AppGlassColors.inkSecondary,
             size: 20,
           ),
         ),
@@ -443,7 +443,7 @@ class GlassSubmitButton extends StatelessWidget {
                     height: 20,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: AppGlassColors.aqua,
+                      color: AppGlassColors.accent,
                     ),
                   )
                 : Text(
@@ -530,7 +530,7 @@ class GlassCheckTile extends StatelessWidget {
               ),
             ),
       value: value,
-      activeColor: AppGlassColors.aqua,
+      activeColor: AppGlassColors.accent,
       checkColor: AppGlassColors.pageTop,
       side: const BorderSide(color: AppGlassColors.inkMuted),
       onChanged: onChanged,
@@ -572,10 +572,10 @@ class GlassRadioTile<T> extends StatelessWidget {
               ),
             ),
       value: value,
-      activeColor: AppGlassColors.aqua,
+      activeColor: AppGlassColors.accent,
       fillColor: WidgetStateProperty.resolveWith(
         (states) => states.contains(WidgetState.selected)
-            ? AppGlassColors.aqua
+            ? AppGlassColors.accent
             : AppGlassColors.inkMuted,
       ),
     );
@@ -598,7 +598,7 @@ ThemeData glassFormTheme(BuildContext context) {
         fontWeight: FontWeight.w600,
       ),
       floatingLabelStyle: TextStyle(
-        color: AppGlassColors.aqua,
+        color: AppGlassColors.accent,
         fontWeight: FontWeight.w800,
       ),
       hintStyle: TextStyle(
@@ -613,9 +613,9 @@ ThemeData glassFormTheme(BuildContext context) {
       ),
     ),
     textSelectionTheme: const TextSelectionThemeData(
-      cursorColor: AppGlassColors.aqua,
-      selectionColor: Color(0x3367E8D4),
-      selectionHandleColor: AppGlassColors.aqua,
+      cursorColor: AppGlassColors.accent,
+      selectionColor: AppGlassColors.selection,
+      selectionHandleColor: AppGlassColors.accent,
     ),
   );
 }

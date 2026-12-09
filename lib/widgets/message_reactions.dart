@@ -73,12 +73,12 @@ class MessageReactionPicker extends StatelessWidget {
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
                         color: selected
-                            ? AppGlassColors.aqua.withValues(alpha: 0.18)
+                            ? AppGlassColors.accent.withValues(alpha: 0.18)
                             : Colors.white.withValues(alpha: 0.06),
                         borderRadius: BorderRadius.circular(13),
                         border: Border.all(
                           color: selected
-                              ? AppGlassColors.aqua.withValues(alpha: 0.55)
+                              ? AppGlassColors.accent.withValues(alpha: 0.55)
                               : AppGlassColors.border,
                         ),
                       ),
@@ -186,12 +186,12 @@ class _ReactionChip extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
               decoration: BoxDecoration(
                 color: selected
-                    ? AppGlassColors.aqua.withValues(alpha: 0.16)
+                    ? AppGlassColors.accent.withValues(alpha: 0.16)
                     : Colors.white.withValues(alpha: 0.07),
                 borderRadius: BorderRadius.circular(11),
                 border: Border.all(
                   color: selected
-                      ? AppGlassColors.aqua.withValues(alpha: 0.45)
+                      ? AppGlassColors.accent.withValues(alpha: 0.45)
                       : AppGlassColors.border,
                 ),
               ),
@@ -213,7 +213,7 @@ class _ReactionChip extends StatelessWidget {
                       fontSize: 12,
                       fontWeight: FontWeight.w800,
                       color: selected
-                          ? AppGlassColors.aqua
+                          ? AppGlassColors.accent
                           : AppGlassColors.inkSecondary,
                     ),
                   ),
@@ -428,11 +428,11 @@ class _ReactionUsersSheetState extends State<_ReactionUsersSheet> {
                               : AppGlassColors.ink,
                           fontWeight: FontWeight.w800,
                         ),
-                        selectedColor: AppGlassColors.aqua,
+                        selectedColor: AppGlassColors.accent,
                         backgroundColor: Colors.white.withValues(alpha: 0.08),
                         side: BorderSide(
                           color: selected
-                              ? AppGlassColors.aqua
+                              ? AppGlassColors.accent
                               : AppGlassColors.border,
                         ),
                         onSelected: (_) =>

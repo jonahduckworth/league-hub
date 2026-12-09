@@ -73,7 +73,7 @@ class ScheduleGameCard extends StatelessWidget {
                     overflow: TextOverflow.fade,
                     style: TextStyle(
                       color:
-                          isFinal ? AppGlassColors.rose : AppGlassColors.aqua,
+                          isFinal ? AppGlassColors.rose : AppGlassColors.accent,
                       fontSize: compact ? 11 : 12,
                       fontWeight: FontWeight.w900,
                       letterSpacing: isFinal ? 0.8 : 0,
