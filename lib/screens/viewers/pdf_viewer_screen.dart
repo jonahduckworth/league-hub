@@ -170,7 +170,6 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
                 children: [
                   CircularProgressIndicator(
                     value: _progress > 0 ? _progress : null,
-                    color: AppTheme.lightSurfaceAccent,
                   ),
                   const SizedBox(height: 16),
                   Text(
