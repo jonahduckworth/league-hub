@@ -171,3 +171,64 @@ abstract final class AppGlassColors {
   static const Color rose = Color(0xFFFF7C8E);
   static const Color border = Color(0x33FFFFFF);
 }
+
+abstract final class DashboardColors {
+  static const Color scheduleInk = Color(
+    _isHsl
+        ? 0xFF202328
+        : _isFsl
+            ? 0xFF42101B
+            : 0xFF061D3A,
+  );
+  static const Color scheduleMutedInk = Color(
+    _isHsl
+        ? 0xFF454B54
+        : _isFsl
+            ? 0xFF702436
+            : 0xFF34516F,
+  );
+  static const Color scheduleBorder = Color(
+    _isHsl
+        ? 0x805F6670
+        : _isFsl
+            ? 0x809B3149
+            : 0x803A5875,
+  );
+  static const Color calendarSurface = Color(
+    _isHsl
+        ? 0xFFE7EAEE
+        : _isFsl
+            ? 0xFFFCE3E7
+            : 0xFFDCEAFF,
+  );
+  static const Color calendarInk = Color(
+    _isHsl
+        ? 0xFF414752
+        : _isFsl
+            ? 0xFFA62343
+            : 0xFF1D5A9E,
+  );
+  static const List<Color> profileArtworkTint = [
+    Color(
+      _isHsl
+          ? 0xD9141518
+          : _isFsl
+              ? 0xD9370D17
+              : 0xD9071428,
+    ),
+    Color(
+      _isHsl
+          ? 0xA625272C
+          : _isFsl
+              ? 0xA6521020
+              : 0xA6081C35,
+    ),
+    Color(
+      _isHsl
+          ? 0x330A0B0C
+          : _isFsl
+              ? 0x331C070D
+              : 0x33020A14,
+    ),
+  ];
+}

@@ -48,7 +48,9 @@ Widget _buildEmbeddedPdf(BuildContext context, String localPath) {
         offset: Offset(0, 3),
       ),
       loadingBannerBuilder: (context, bytesDownloaded, totalBytes) =>
-          const Center(child: CircularProgressIndicator()),
+          const Center(
+        child: CircularProgressIndicator(color: AppTheme.lightSurfaceAccent),
+      ),
       errorBannerBuilder: (context, error, stackTrace, documentRef) =>
           const Center(
         child: Padding(
@@ -168,6 +170,7 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
                 children: [
                   CircularProgressIndicator(
                     value: _progress > 0 ? _progress : null,
+                    color: AppTheme.lightSurfaceAccent,
                   ),
                   const SizedBox(height: 16),
                   Text(

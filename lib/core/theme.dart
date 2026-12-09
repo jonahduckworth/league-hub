@@ -7,7 +7,14 @@ import 'portal_palette.dart';
 export 'portal_palette.dart' show AppColors;
 
 class AppTheme {
+  static const Color? lightSurfaceAccent =
+      appFlavor == 'hsl' || appFlavor == 'fsl' ? AppColors.primary : null;
+
   static ThemeData get lightTheme {
+    final datePickerAction = lightSurfaceAccent == null
+        ? null
+        : TextButton.styleFrom(foregroundColor: lightSurfaceAccent);
+
     return ThemeData(
       useMaterial3: true,
       colorScheme: ColorScheme.fromSeed(
@@ -71,6 +78,12 @@ class AppTheme {
           ),
         ),
       ),
+      datePickerTheme: datePickerAction == null
+          ? null
+          : DatePickerThemeData(
+              cancelButtonStyle: datePickerAction,
+              confirmButtonStyle: datePickerAction,
+            ),
       iconButtonTheme: IconButtonThemeData(
         style: IconButton.styleFrom(
           minimumSize: const Size(44, 44),

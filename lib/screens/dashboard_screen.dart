@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../core/design_system.dart';
 import '../core/league_branding.dart';
+import '../core/portal_palette.dart' show DashboardColors;
 import '../core/utils.dart';
 import '../models/announcement.dart';
 import '../models/app_user.dart';
@@ -384,8 +385,8 @@ Future<void> _waitForDashboardRefresh<T>(Future<T> operation) async {
 }
 
 class _NextGameCard extends StatelessWidget {
-  static const _ink = Color(0xFF061D3A);
-  static const _mutedInk = Color(0xFF34516F);
+  static const _ink = DashboardColors.scheduleInk;
+  static const _mutedInk = DashboardColors.scheduleMutedInk;
 
   final ScheduleEvent? event;
   final int upcomingCount;
@@ -429,7 +430,7 @@ class _NextGameCard extends StatelessWidget {
                   overlayKey: ValueKey('next-game-active-overlay'),
                   assetPath: 'assets/dashboard/upcoming_games_active.jpg',
                   alignment: Alignment.centerRight,
-                  borderColor: Color(0x803A5875),
+                  borderColor: DashboardColors.scheduleBorder,
                 ),
               ),
               ConstrainedBox(
@@ -552,7 +553,7 @@ class _NextGameCard extends StatelessWidget {
                 overlayKey: const ValueKey('next-game-empty-overlay'),
                 assetPath: 'assets/dashboard/upcoming_games_empty.jpg',
                 alignment: Alignment.centerRight,
-                borderColor: const Color(0x803A5875),
+                borderColor: DashboardColors.scheduleBorder,
                 overlay: LinearGradient(
                   begin: Alignment.centerLeft,
                   end: Alignment.centerRight,
@@ -1296,11 +1297,7 @@ class _HomeProfileCard extends StatelessWidget {
         overlay: LinearGradient(
           begin: Alignment.centerLeft,
           end: Alignment.centerRight,
-          colors: [
-            Color(0xD9071428),
-            Color(0xA6081C35),
-            Color(0x33020A14),
-          ],
+          colors: DashboardColors.profileArtworkTint,
           stops: [0, 0.58, 1],
         ),
       ),
@@ -1441,11 +1438,7 @@ class _ProfileHeaderPlaceholder extends StatelessWidget {
               overlay: LinearGradient(
                 begin: Alignment.centerLeft,
                 end: Alignment.centerRight,
-                colors: [
-                  Color(0xD9071428),
-                  Color(0xA6081C35),
-                  Color(0x33020A14),
-                ],
+                colors: DashboardColors.profileArtworkTint,
                 stops: [0, 0.58, 1],
               ),
             ),
