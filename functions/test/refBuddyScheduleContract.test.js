@@ -6,6 +6,7 @@ const {
   refBuddyScheduleGameLimit,
   refBuddyScheduleSchema,
   signedScheduleHeaders,
+  verifyScheduleWindowEvent,
 } = require("../lib/schedule/refBuddyScheduleContract");
 const {
   isRefBuddyPortalOrganization,
@@ -210,6 +211,16 @@ test("permits 400 uniquely identified games and holds a wider window before any 
   assert.equal(prepareScheduleSnapshot(input, config, now).events.length, 400);
   input.games.push({...input.games[0], id: "00000000-0000-4000-8000-000000000401"});
   assert.throws(() => prepareScheduleSnapshot(input, config, now), /not qualified/);
+});
+
+test("holds a season rollover while the new window still contains active events from another season", () => {
+  const staleGame = {source: "ref_buddy", sourceSeasonId: "old-season", isActive: true};
+  assert.throws(() => verifyScheduleWindowEvent(staleGame, identifiers.season, false), /Another Ref Buddy season/);
+  assert.doesNotThrow(() => verifyScheduleWindowEvent({...staleGame, isActive: false}, identifiers.season, false));
+  assert.throws(() => verifyScheduleWindowEvent({source: "ramp", isActive: true}, identifiers.season, false), /Another schedule source/);
+  const currentGame = {...staleGame, sourceSeasonId: identifiers.season};
+  assert.throws(() => verifyScheduleWindowEvent(currentGame, identifiers.season, false), /omitted previously published/);
+  assert.doesNotThrow(() => verifyScheduleWindowEvent(currentGame, identifiers.season, true));
 });
 
 test("uses separate attested offsets at both boundaries when an interval crosses a DST shift", () => {

@@ -37,6 +37,25 @@ export type ScheduleIntegration = {
 
 export class ScheduleHold extends Error {}
 
+export function verifyScheduleWindowEvent(
+  event: { source: unknown; sourceSeasonId: unknown; isActive: unknown },
+  seasonId: string,
+  inSnapshot: boolean,
+): void {
+  const active = event.isActive !== false;
+  if (event.source !== "ref_buddy") {
+    if (active) throw new ScheduleHold("Another schedule source already has active games in the approved window.");
+    return;
+  }
+  if (event.sourceSeasonId !== seasonId) {
+    if (active) throw new ScheduleHold("Another Ref Buddy season already has active games in the approved window.");
+    return;
+  }
+  if (!inSnapshot) {
+    throw new ScheduleHold("Ref Buddy omitted previously published games. The previous schedule was kept.");
+  }
+}
+
 function object(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     throw new ScheduleHold("Invalid schedule payload.");

@@ -13,6 +13,7 @@ import {
   refBuddyScheduleGameLimit,
   refBuddyScheduleSchema,
   signedScheduleHeaders,
+  verifyScheduleWindowEvent,
 } from "./refBuddyScheduleContract";
 import {refBuddyPortalOrganizations} from "./refBuddyPortalScope";
 
@@ -104,13 +105,11 @@ async function syncPortalSchedule(orgId: string, brand: PortalBrand): Promise<vo
         throw new ScheduleHold("The approved schedule window exceeds the atomic publication limit.");
       }
       for (const current of existing.docs) {
-        if (current.get("source") !== "ref_buddy" && current.get("isActive") !== false) {
-          throw new ScheduleHold("Another schedule source already has active games in the approved window.");
-        }
-        if (current.get("source") === "ref_buddy" && current.get("sourceSeasonId") === config.scope.seasonId &&
-            !incomingIds.has(current.id)) {
-          throw new ScheduleHold("Ref Buddy omitted previously published games. The previous schedule was kept.");
-        }
+        verifyScheduleWindowEvent({
+          source: current.get("source"),
+          sourceSeasonId: current.get("sourceSeasonId"),
+          isActive: current.get("isActive"),
+        }, config.scope.seasonId, incomingIds.has(current.id));
       }
       for (const {id: eventId, ...event} of snapshot.events) {
         transaction.set(eventCollection.doc(eventId), {
