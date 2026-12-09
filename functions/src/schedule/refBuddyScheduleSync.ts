@@ -9,7 +9,7 @@ import {
   ScheduleHold,
   ScheduleIntegration,
   prepareScheduleSnapshot,
-  preserveRefBuddyResult,
+  planRefBuddyPublication,
   readScheduleIntegration,
   refBuddyScheduleGameLimit,
   refBuddyScheduleSchema,
@@ -124,8 +124,11 @@ async function syncPortalSchedule(orgId: string, brand: PortalBrand): Promise<vo
           if (data) currentById.set(current.id, data);
         }
       }
-      const published = snapshot.events.map((event) => preserveRefBuddyResult(event, currentById.get(event.id)));
-      for (const {id: eventId, ...event} of published) {
+      const {publish, heldFinalIds} = planRefBuddyPublication(
+        snapshot.events, currentById, fence.get("lastHeldFinalIds"),
+      );
+      const partial = heldFinalIds.length > 0;
+      for (const {id: eventId, ...event} of publish) {
         transaction.set(eventCollection.doc(eventId), {
           ...event,
           orgId,
@@ -138,16 +141,19 @@ async function syncPortalSchedule(orgId: string, brand: PortalBrand): Promise<vo
         lastSourceAsOf: snapshot.sourceAsOf,
         lastReadinessReceiptSHA256: snapshot.receiptSHA256,
         lastReadinessProjectionSHA256: snapshot.projectionSHA256,
+        lastHeldFinalIds: heldFinalIds,
       }, {merge: true});
       transaction.set(health, {
         provider: "ref_buddy",
-        status: "ok",
-        message: "Ref Buddy schedule is up to date.",
+        status: partial ? "warning" : "ok",
+        message: partial ? "One or more published finals need separate score evidence." :
+          "Ref Buddy schedule is up to date.",
         lastAttemptAt: FieldValue.serverTimestamp(),
-        lastSuccessAt: FieldValue.serverTimestamp(),
+        ...(partial ? {} : {lastSuccessAt: FieldValue.serverTimestamp()}),
         sourceAsOf: snapshot.sourceAsOf,
         sourceSeasonId: config.scope.seasonId,
         eventCount: snapshot.events.length,
+        heldFinalCount: heldFinalIds.length,
       }, {merge: true});
     });
   } catch (error: unknown) {

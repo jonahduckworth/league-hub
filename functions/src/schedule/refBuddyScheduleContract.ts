@@ -37,6 +37,8 @@ export type ScheduleIntegration = {
 
 export class ScheduleHold extends Error {}
 
+class RefBuddyFinalHold extends ScheduleHold {}
+
 export function verifyScheduleWindowEvent(
   event: { source: unknown; sourceSeasonId: unknown; isActive: unknown },
   seasonId: string,
@@ -338,5 +340,32 @@ export function preserveRefBuddyResult(
   if (incoming.status === "final" && incoming.firstScore === firstScore && incoming.secondScore === secondScore) {
     return incoming;
   }
-  throw new ScheduleHold("Ref Buddy final correction or withdrawal needs separate score evidence.");
+  throw new RefBuddyFinalHold("Ref Buddy final correction or withdrawal needs separate score evidence.");
+}
+
+// Only score/withdrawal conflicts on an already-published, scoped final may
+// be isolated. Every other hold still aborts the snapshot transaction.
+export function planRefBuddyPublication(
+  events: ReturnType<typeof prepareScheduleSnapshot>["events"],
+  currentById: ReadonlyMap<string, unknown>,
+  previouslyHeld: unknown,
+) {
+  const pending = new Set(Array.isArray(previouslyHeld) ? previouslyHeld : []);
+  const publish: typeof events = [];
+  const heldFinalIds: string[] = [];
+  for (const event of events) {
+    try {
+      const next = preserveRefBuddyResult(event, currentById.get(event.id));
+      // A refresh without a score is not evidence the dispute cleared.
+      if (pending.has(event.id) && event.status === "scheduled" && next.status === "final") {
+        heldFinalIds.push(event.id);
+      } else {
+        publish.push(next);
+      }
+    } catch (error: unknown) {
+      if (!(error instanceof RefBuddyFinalHold)) throw error;
+      heldFinalIds.push(event.id);
+    }
+  }
+  return {publish, heldFinalIds};
 }

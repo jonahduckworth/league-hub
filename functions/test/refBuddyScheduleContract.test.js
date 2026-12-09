@@ -3,6 +3,7 @@ const test = require("node:test");
 const {
   prepareScheduleSnapshot,
   preserveRefBuddyResult,
+  planRefBuddyPublication,
   readScheduleIntegration,
   refBuddyScheduleGameLimit,
   refBuddyScheduleSchema,
@@ -273,3 +274,25 @@ for (const [brand, firstScore, secondScore] of [["hsl", 0, 3], ["fsl", 9, 0]]) {
       /conflicting source identity/);
   });
 }
+
+test("publishes unrelated games while holding a disputed final, and only a matching final clears it", () => {
+  const config = readScheduleIntegration(organization(), "hsl");
+  const input = snapshot(config);
+  const scheduled = prepareScheduleSnapshot(input, config, now).events[0];
+  const final = {...scheduled, status: "final", sourceStatus: "final", firstScore: 0, secondScore: 3};
+  const corrected = {...final, firstScore: 1};
+  const cancelled = {...scheduled, status: "removed", sourceStatus: "cancelled", isActive: false};
+  const extra = {...scheduled, id: "other-fixture"};
+  const prior = new Map([[final.id, final]]);
+  for (const conflict of [corrected, cancelled]) {
+    const mixed = planRefBuddyPublication([conflict, extra], prior, []);
+    assert.deepEqual(mixed, {publish: [extra], heldFinalIds: [final.id]});
+    assert.deepEqual(planRefBuddyPublication([scheduled, extra], prior, mixed.heldFinalIds), mixed);
+    assert.deepEqual(planRefBuddyPublication([final, extra], prior, mixed.heldFinalIds),
+      {publish: [final, extra], heldFinalIds: []});
+  }
+  assert.throws(() => planRefBuddyPublication([extra, {...final, location: "Different Arena"}], prior, []),
+    /conflicting time or venue/);
+  assert.throws(() => planRefBuddyPublication([extra, {...final, sourceUid: "wrong-game"}], prior, []),
+    /conflicting source identity/);
+});
