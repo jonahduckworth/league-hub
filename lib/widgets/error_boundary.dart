@@ -171,7 +171,7 @@ class _ErrorFallback extends StatelessWidget {
                           mainAxisSize: MainAxisSize.min,
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Icon(Icons.refresh, color: AppGlassColors.aqua),
+                            Icon(Icons.refresh, color: AppGlassColors.accent),
                             SizedBox(width: 10),
                             Text(
                               'Try Again',

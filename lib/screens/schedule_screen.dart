@@ -249,7 +249,7 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
                         event.division!.toUpperCase(),
                         textAlign: TextAlign.center,
                         style: const TextStyle(
-                          color: AppGlassColors.aqua,
+                          color: AppGlassColors.accent,
                           fontSize: 12,
                           fontWeight: FontWeight.w900,
                           letterSpacing: 0.9,
@@ -457,7 +457,7 @@ class _ScheduleToolbar extends StatelessWidget {
                             alignment: Alignment.center,
                             decoration: BoxDecoration(
                               color: selected
-                                  ? AppGlassColors.aqua.withValues(alpha: 0.18)
+                                  ? AppGlassColors.accent.withValues(alpha: 0.18)
                                   : Colors.transparent,
                               borderRadius:
                                   BorderRadius.circular(AppRadius.pill),
@@ -521,7 +521,7 @@ class _DetailRow extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, size: 20, color: AppGlassColors.aqua),
+        Icon(icon, size: 20, color: AppGlassColors.accent),
         const SizedBox(width: AppSpacing.sm),
         Expanded(
           child: Text(

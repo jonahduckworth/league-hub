@@ -55,7 +55,7 @@ class RolesPermissionsScreen extends ConsumerWidget {
         'Create and manage scoped chat rooms',
       ],
       icon: Icons.manage_accounts_outlined,
-      accent: AppGlassColors.aqua,
+      accent: AppGlassColors.accent,
     ),
     _RoleDefinition(
       role: UserRole.staff,

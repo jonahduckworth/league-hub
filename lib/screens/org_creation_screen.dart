@@ -1073,7 +1073,7 @@ class _SectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Icon(icon, size: 18, color: AppGlassColors.aqua),
+        Icon(icon, size: 18, color: AppGlassColors.accent),
         const SizedBox(width: 8),
         Text(title,
             style: const TextStyle(
@@ -1106,7 +1106,7 @@ class _AddIconButton extends StatelessWidget {
         onTap: onTap,
         child: const Icon(
           Icons.add,
-          color: AppGlassColors.aqua,
+          color: AppGlassColors.accent,
           size: 22,
         ),
       ),
@@ -1130,7 +1130,7 @@ class _StepIndicator extends StatelessWidget {
           final isActive = i == current;
           final isDone = i < current;
           final color =
-              isDone || isActive ? AppGlassColors.aqua : AppGlassColors.border;
+              isDone || isActive ? AppGlassColors.accent : AppGlassColors.border;
           return Expanded(
             child: Row(
               children: [
@@ -1156,7 +1156,7 @@ class _StepIndicator extends StatelessWidget {
                           fontWeight:
                               isActive ? FontWeight.bold : FontWeight.normal,
                           color: isActive
-                              ? AppGlassColors.aqua
+                              ? AppGlassColors.accent
                               : AppGlassColors.inkMuted,
                         ),
                       ),

@@ -22,9 +22,9 @@ class _LinkableTextState extends State<LinkableText> {
   );
   static const _openingBrackets = {')': '(', ']': '[', '}': '{'};
   static const _linkStyle = TextStyle(
-    color: AppGlassColors.aqua,
+    color: AppGlassColors.accent,
     decoration: TextDecoration.underline,
-    decorationColor: AppGlassColors.aqua,
+    decorationColor: AppGlassColors.accent,
   );
 
   late List<TextSpan> _spans;

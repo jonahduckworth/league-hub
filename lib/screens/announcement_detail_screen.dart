@@ -223,7 +223,7 @@ class _AnnouncementDetailScreenState
                   imageUrl: author?.avatarUrl,
                   name: announcement.authorName,
                   size: 44,
-                  backgroundColor: AppGlassColors.aqua,
+                  backgroundColor: AppGlassColors.accent,
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -411,7 +411,7 @@ class _AnnouncementReadersCard extends StatelessWidget {
           children: [
             const Icon(
               Icons.visibility_outlined,
-              color: AppGlassColors.aqua,
+              color: AppGlassColors.accent,
               size: 20,
             ),
             const SizedBox(width: 10),
@@ -513,7 +513,7 @@ class _AnnouncementReadersCard extends StatelessWidget {
                             name: user?.displayName ?? 'Former member',
                             size: 40,
                             backgroundColor:
-                                AppGlassColors.aqua.withValues(alpha: 0.18),
+                                AppGlassColors.accent.withValues(alpha: 0.18),
                           ),
                           const SizedBox(width: 10),
                           Expanded(
@@ -569,7 +569,7 @@ class _ScopeTag extends StatelessWidget {
       case AnnouncementScope.league:
         return AppGlassColors.gold;
       case AnnouncementScope.hub:
-        return AppGlassColors.aqua;
+        return AppGlassColors.accent;
       case AnnouncementScope.team:
         return AppGlassColors.gold;
     }

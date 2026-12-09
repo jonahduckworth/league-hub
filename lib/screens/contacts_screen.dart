@@ -282,7 +282,7 @@ class _ContactSearchField extends StatelessWidget {
           textInputAction: TextInputAction.search,
           autocorrect: false,
           enableSuggestions: false,
-          cursorColor: AppGlassColors.aqua,
+          cursorColor: AppGlassColors.accent,
           style: const TextStyle(
             color: AppGlassColors.ink,
             fontSize: 15,
@@ -342,7 +342,7 @@ class _ContactFilterButton extends StatelessWidget {
         children: [
           Icon(
             Icons.tune,
-            color: active ? AppGlassColors.aqua : AppGlassColors.inkSecondary,
+            color: active ? AppGlassColors.accent : AppGlassColors.inkSecondary,
           ),
           if (active)
             Positioned(
@@ -499,14 +499,14 @@ class _ActiveFilterChip extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
-                  color: AppGlassColors.aqua,
+                  color: AppGlassColors.accent,
                   fontWeight: FontWeight.w800,
                   fontSize: 13,
                 ),
               ),
             ),
             const SizedBox(width: 7),
-            const Icon(Icons.close, color: AppGlassColors.aqua, size: 17),
+            const Icon(Icons.close, color: AppGlassColors.accent, size: 17),
           ],
         ),
       ),
@@ -565,8 +565,8 @@ class _ContactRow extends StatelessWidget {
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        splashColor: AppGlassColors.aqua.withValues(alpha: 0.08),
-        highlightColor: AppGlassColors.aqua.withValues(alpha: 0.04),
+        splashColor: AppGlassColors.accent.withValues(alpha: 0.08),
+        highlightColor: AppGlassColors.accent.withValues(alpha: 0.04),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           child: Row(
@@ -575,7 +575,7 @@ class _ContactRow extends StatelessWidget {
                 imageUrl: user.avatarUrl,
                 name: user.displayName,
                 size: 48,
-                backgroundColor: AppGlassColors.aqua.withValues(alpha: 0.18),
+                backgroundColor: AppGlassColors.accent.withValues(alpha: 0.18),
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -607,7 +607,7 @@ class _ContactRow extends StatelessWidget {
                       style: TextStyle(
                         color: contact.assignments.hubs.isEmpty
                             ? AppGlassColors.inkMuted
-                            : AppGlassColors.aqua,
+                            : AppGlassColors.accent,
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
                       ),

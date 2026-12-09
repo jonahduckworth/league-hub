@@ -74,12 +74,12 @@ class _FilterPill extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             decoration: BoxDecoration(
               color: isSelected
-                  ? AppGlassColors.aqua.withValues(alpha: 0.2)
+                  ? AppGlassColors.accent.withValues(alpha: 0.2)
                   : Colors.white.withValues(alpha: 0.08),
               borderRadius: BorderRadius.circular(20),
               border: Border.all(
                 color: isSelected
-                    ? AppGlassColors.aqua.withValues(alpha: 0.5)
+                    ? AppGlassColors.accent.withValues(alpha: 0.5)
                     : AppGlassColors.border,
               ),
             ),
@@ -95,7 +95,7 @@ class _FilterPill extends StatelessWidget {
                     size: 22,
                     borderRadius: 8,
                     color:
-                        isSelected ? AppGlassColors.ink : AppGlassColors.aqua,
+                        isSelected ? AppGlassColors.ink : AppGlassColors.accent,
                   ),
                   const SizedBox(width: 8),
                 ],
@@ -105,7 +105,7 @@ class _FilterPill extends StatelessWidget {
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
                     color: isSelected
-                        ? AppGlassColors.aqua
+                        ? AppGlassColors.accent
                         : AppGlassColors.inkMuted,
                   ),
                 ),

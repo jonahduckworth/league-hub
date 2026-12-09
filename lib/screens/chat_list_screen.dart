@@ -610,12 +610,12 @@ class _ChatTypePill extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 9),
             decoration: BoxDecoration(
               color: isSelected
-                  ? AppGlassColors.aqua.withValues(alpha: 0.22)
+                  ? AppGlassColors.accent.withValues(alpha: 0.22)
                   : Colors.white.withValues(alpha: 0.08),
               borderRadius: BorderRadius.circular(999),
               border: Border.all(
                 color: isSelected
-                    ? AppGlassColors.aqua.withValues(alpha: 0.5)
+                    ? AppGlassColors.accent.withValues(alpha: 0.5)
                     : AppGlassColors.border,
               ),
             ),
@@ -624,7 +624,7 @@ class _ChatTypePill extends StatelessWidget {
               maxLines: 1,
               style: TextStyle(
                 color:
-                    isSelected ? AppGlassColors.aqua : AppGlassColors.inkMuted,
+                    isSelected ? AppGlassColors.accent : AppGlassColors.inkMuted,
                 fontSize: _chatTypeLabelSize,
                 fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
                 height: 1,
@@ -711,7 +711,7 @@ class _ChatRoomTile extends ConsumerWidget {
                 style: TextStyle(
                   fontSize: 11,
                   color: unreadCount > 0
-                      ? AppGlassColors.aqua
+                      ? AppGlassColors.accent
                       : AppGlassColors.inkMuted,
                 ),
               ),
@@ -720,7 +720,7 @@ class _ChatRoomTile extends ConsumerWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                 decoration: BoxDecoration(
-                  color: AppGlassColors.aqua,
+                  color: AppGlassColors.accent,
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Text(

@@ -3,20 +3,9 @@ import 'package:flutter/services.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import '../core/design_system.dart';
+import '../core/portal_palette.dart';
 
-class AppGlassColors {
-  static const Color pageTop = Color(0xFF02050B);
-  static const Color pageMid = Color(0xFF061426);
-  static const Color pageWarm = Color(0xFF0B2140);
-  static const Color pageBottom = Color(0xFF01030A);
-  static const Color ink = Color(0xFFF7FAF8);
-  static const Color inkSecondary = Color(0xFFC8D3CC);
-  static const Color inkMuted = Color(0xFF8FA09A);
-  static const Color aqua = Color(0xFF67E8D4);
-  static const Color gold = Color(0xFFF4C96B);
-  static const Color rose = Color(0xFFFF7C8E);
-  static const Color border = Color(0x33FFFFFF);
-}
+export '../core/portal_palette.dart' show AppGlassColors;
 
 const _surfaceSettings = LiquidGlassSettings(
   thickness: 36,
@@ -63,9 +52,9 @@ class AppGlassBackground extends StatelessWidget {
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                   colors: [
-                    Color(0x24177BFF),
-                    Color(0x000B65FF),
-                    Color(0x163CE7F4),
+                    AppGlassColors.glowTop,
+                    AppGlassColors.glowMid,
+                    AppGlassColors.glowBottom,
                   ],
                   stops: [0, 0.48, 1],
                 ),
@@ -79,9 +68,9 @@ class AppGlassBackground extends StatelessWidget {
                   begin: Alignment.centerLeft,
                   end: Alignment.centerRight,
                   colors: [
-                    Color(0x00061528),
-                    Color(0x2608172B),
-                    Color(0x0002050B),
+                    AppGlassColors.shadeLeft,
+                    AppGlassColors.shadeCenter,
+                    AppGlassColors.shadeRight,
                   ],
                 ),
               ),
@@ -242,7 +231,7 @@ class AppGlassIconTile extends StatelessWidget {
     required this.label,
     required this.onTap,
     this.subtitle,
-    this.accentColor = AppGlassColors.aqua,
+    this.accentColor = AppGlassColors.accent,
   });
 
   @override
@@ -307,7 +296,7 @@ class AppGlassFloatingActionButton extends StatelessWidget {
     required this.icon,
     required this.tooltip,
     required this.onTap,
-    this.color = AppGlassColors.aqua,
+    this.color = AppGlassColors.accent,
   });
 
   @override

@@ -51,7 +51,7 @@ Future<bool?> showConfirmationDialog(
                 TextButton(
                   onPressed: () => Navigator.pop(ctx, false),
                   style: TextButton.styleFrom(
-                    foregroundColor: AppGlassColors.aqua,
+                    foregroundColor: AppGlassColors.accent,
                   ),
                   child: Text(cancelLabel),
                 ),

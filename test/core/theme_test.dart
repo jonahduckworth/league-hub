@@ -86,7 +86,7 @@ void main() {
 
     test('appBar uses shell black color', () {
       final theme = AppTheme.lightTheme;
-      expect(theme.appBarTheme.backgroundColor, AppColors.shellBlack);
+      expect(theme.appBarTheme.backgroundColor, AppColors.shellSurface);
       expect(theme.appBarTheme.foregroundColor, Colors.white);
     });
 
@@ -110,7 +110,7 @@ void main() {
     test('bottom nav bar uses glass accent for selected items', () {
       final theme = AppTheme.lightTheme;
       expect(theme.bottomNavigationBarTheme.selectedItemColor,
-          AppColors.glassAqua);
+          AppColors.glassAccent);
       expect(theme.bottomNavigationBarTheme.unselectedItemColor,
           AppColors.textMuted);
     });

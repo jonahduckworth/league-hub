@@ -134,7 +134,7 @@ class ChatRoomInfoScreen extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(height: 10),
-                _GlassBadge(_roomTypeLabel(room), AppGlassColors.aqua),
+                _GlassBadge(_roomTypeLabel(room), AppGlassColors.accent),
                 const SizedBox(height: 12),
                 Text(
                   'Created ${AppUtils.formatDate(room.createdAt)}',
@@ -156,7 +156,7 @@ class ChatRoomInfoScreen extends ConsumerWidget {
                 children: [
                   Icon(
                     Icons.sync_rounded,
-                    color: AppGlassColors.aqua,
+                    color: AppGlassColors.accent,
                     size: 22,
                   ),
                   SizedBox(width: 12),
@@ -339,14 +339,14 @@ class _DialogGlassTextField extends StatelessWidget {
             fillColor: Colors.transparent,
           ),
           textSelectionTheme: const TextSelectionThemeData(
-            cursorColor: AppGlassColors.aqua,
-            selectionColor: Color(0x3367E8D4),
-            selectionHandleColor: AppGlassColors.aqua,
+            cursorColor: AppGlassColors.accent,
+            selectionColor: AppGlassColors.selection,
+            selectionHandleColor: AppGlassColors.accent,
           ),
         ),
         child: TextField(
           controller: controller,
-          cursorColor: AppGlassColors.aqua,
+          cursorColor: AppGlassColors.accent,
           style: const TextStyle(
             color: AppGlassColors.ink,
             fontSize: 15,
@@ -399,19 +399,19 @@ class _DialogIconChoice extends StatelessWidget {
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: selected
-              ? AppGlassColors.aqua.withValues(alpha: 0.13)
+              ? AppGlassColors.accent.withValues(alpha: 0.13)
               : Colors.transparent,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
             color: selected
-                ? AppGlassColors.aqua.withValues(alpha: 0.32)
+                ? AppGlassColors.accent.withValues(alpha: 0.32)
                 : Colors.transparent,
           ),
         ),
         child: Center(
           child: Icon(
             icon,
-            color: selected ? AppGlassColors.aqua : AppGlassColors.inkSecondary,
+            color: selected ? AppGlassColors.accent : AppGlassColors.inkSecondary,
             size: 20,
           ),
         ),
@@ -448,7 +448,7 @@ class _DialogTextChoice extends StatelessWidget {
             Icon(
               icon,
               color:
-                  selected ? AppGlassColors.aqua : AppGlassColors.inkSecondary,
+                  selected ? AppGlassColors.accent : AppGlassColors.inkSecondary,
               size: 18,
             ),
             const SizedBox(width: 8),
@@ -511,7 +511,7 @@ class _DirectMessageInfoCard extends StatelessWidget {
                   imageUrl: peer?.avatarUrl,
                   name: displayName,
                   size: 44,
-                  backgroundColor: AppGlassColors.aqua.withValues(alpha: 0.22),
+                  backgroundColor: AppGlassColors.accent.withValues(alpha: 0.22),
                 ),
                 title: Text(
                   displayName,
@@ -750,7 +750,7 @@ class _EditRoomDialogState extends ConsumerState<_EditRoomDialog> {
                     onPressed:
                         _isSaving ? null : () => Navigator.of(context).pop(),
                     style: TextButton.styleFrom(
-                      foregroundColor: AppGlassColors.aqua,
+                      foregroundColor: AppGlassColors.accent,
                     ),
                     child: const Text('Cancel'),
                   ),
@@ -846,18 +846,18 @@ class _MembersSection extends StatelessWidget {
                                   padding: const EdgeInsets.symmetric(
                                       horizontal: 8, vertical: 2),
                                   decoration: BoxDecoration(
-                                    color: AppGlassColors.aqua
+                                    color: AppGlassColors.accent
                                         .withValues(alpha: 0.1),
                                     borderRadius: BorderRadius.circular(6),
                                     border: Border.all(
-                                      color: AppGlassColors.aqua
+                                      color: AppGlassColors.accent
                                           .withValues(alpha: 0.18),
                                     ),
                                   ),
                                   child: const Text('You',
                                       style: TextStyle(
                                           fontSize: 11,
-                                          color: AppGlassColors.aqua,
+                                          color: AppGlassColors.accent,
                                           fontWeight: FontWeight.w600)),
                                 )
                               : null,

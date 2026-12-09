@@ -128,7 +128,7 @@ class _PinnedAnnouncementsCarouselState
                       margin: const EdgeInsets.symmetric(horizontal: 3),
                       decoration: BoxDecoration(
                         color: index == _page
-                            ? AppGlassColors.aqua
+                            ? AppGlassColors.accent
                             : AppGlassColors.inkMuted.withValues(alpha: 0.45),
                         borderRadius: BorderRadius.circular(999),
                       ),
@@ -231,7 +231,7 @@ class _NoPinnedAnnouncementsCard extends StatelessWidget {
         children: [
           Icon(
             Icons.campaign_outlined,
-            color: AppGlassColors.aqua,
+            color: AppGlassColors.accent,
             size: 24,
           ),
           SizedBox(width: AppSpacing.md),
@@ -311,7 +311,7 @@ class _PinnedAnnouncementCard extends StatelessWidget {
                         _CardBadge(
                           icon: Icons.groups_2_outlined,
                           label: announcement.scopeLabel,
-                          color: AppGlassColors.aqua,
+                          color: AppGlassColors.accent,
                         ),
                       ],
                     ),

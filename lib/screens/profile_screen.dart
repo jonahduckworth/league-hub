@@ -289,7 +289,7 @@ class _ProfileContactRow extends StatelessWidget {
           width: 28,
           height: 36,
           child: Center(
-            child: Icon(icon, color: AppGlassColors.aqua, size: 21),
+            child: Icon(icon, color: AppGlassColors.accent, size: 21),
           ),
         ),
         const SizedBox(width: 10),

@@ -411,7 +411,7 @@ class _SecurityTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      leading: Icon(icon, color: iconColor ?? AppGlassColors.aqua, size: 22),
+      leading: Icon(icon, color: iconColor ?? AppGlassColors.accent, size: 22),
       title: Text(
         title,
         style: TextStyle(
@@ -463,15 +463,15 @@ class _GlassDialogField extends StatelessWidget {
             fillColor: Colors.transparent,
           ),
           textSelectionTheme: const TextSelectionThemeData(
-            cursorColor: AppGlassColors.aqua,
-            selectionColor: Color(0x3367E8D4),
-            selectionHandleColor: AppGlassColors.aqua,
+            cursorColor: AppGlassColors.accent,
+            selectionColor: AppGlassColors.selection,
+            selectionHandleColor: AppGlassColors.accent,
           ),
         ),
         child: TextField(
           controller: controller,
           obscureText: obscureText,
-          cursorColor: AppGlassColors.aqua,
+          cursorColor: AppGlassColors.accent,
           style: const TextStyle(
             color: AppGlassColors.ink,
             fontSize: 15,
@@ -484,7 +484,7 @@ class _GlassDialogField extends StatelessWidget {
               fontWeight: FontWeight.w600,
             ),
             floatingLabelStyle: const TextStyle(
-              color: AppGlassColors.aqua,
+              color: AppGlassColors.accent,
               fontWeight: FontWeight.w800,
             ),
             prefixIcon: Icon(icon, color: AppGlassColors.inkSecondary),
@@ -521,7 +521,7 @@ class _DialogActions extends StatelessWidget {
           child: TextButton(
             onPressed: onCancel,
             style: TextButton.styleFrom(
-              foregroundColor: AppGlassColors.aqua,
+              foregroundColor: AppGlassColors.accent,
             ),
             child: const Text(
               'Cancel',

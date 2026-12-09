@@ -372,7 +372,7 @@ class _AnnouncementActionRow extends StatelessWidget {
     final color = isDanger
         ? AppGlassColors.rose
         : action.iconColor == AppColors.primary
-            ? AppGlassColors.aqua
+            ? AppGlassColors.accent
             : action.iconColor == AppColors.warning
                 ? AppGlassColors.gold
                 : action.iconColor;

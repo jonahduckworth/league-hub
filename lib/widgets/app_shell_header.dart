@@ -204,10 +204,10 @@ class AppHeaderPill extends StatelessWidget {
                 width: iconBubbleSize,
                 height: iconBubbleSize,
                 decoration: BoxDecoration(
-                  color: AppGlassColors.aqua.withValues(alpha: 0.13),
+                  color: AppGlassColors.accent.withValues(alpha: 0.13),
                   shape: BoxShape.circle,
                   border: Border.all(
-                    color: AppGlassColors.aqua.withValues(alpha: 0.24),
+                    color: AppGlassColors.accent.withValues(alpha: 0.24),
                   ),
                 ),
                 child: Icon(
@@ -368,7 +368,7 @@ class AppHeaderSearchField extends StatelessWidget {
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(24),
             borderSide:
-                const BorderSide(color: AppGlassColors.aqua, width: 1.5),
+                const BorderSide(color: AppGlassColors.accent, width: 1.5),
           ),
           contentPadding:
               const EdgeInsets.symmetric(horizontal: 18, vertical: 12),

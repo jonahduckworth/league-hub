@@ -354,7 +354,7 @@ class _SettingsItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListTile(
-      leading: Icon(icon, color: AppGlassColors.aqua, size: 22),
+      leading: Icon(icon, color: AppGlassColors.accent, size: 22),
       title: Text(title,
           style: const TextStyle(fontSize: 15, color: AppGlassColors.ink)),
       trailing: Row(

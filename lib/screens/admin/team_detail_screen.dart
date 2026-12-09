@@ -74,7 +74,7 @@ class _TeamDetailScreenState extends ConsumerState<TeamDetailScreen> {
           backFallbackLocation: '/settings/leagues',
         ),
         child: Center(
-          child: CircularProgressIndicator(color: AppGlassColors.aqua),
+          child: CircularProgressIndicator(color: AppGlassColors.accent),
         ),
       ),
       error: (e, _) => AppShellScaffold(
@@ -178,7 +178,7 @@ class _TeamDetailScreenState extends ConsumerState<TeamDetailScreen> {
                     iconName: team.iconName,
                     fallbackIcon: Icons.groups_2_outlined,
                     size: 54,
-                    color: AppGlassColors.aqua,
+                    color: AppGlassColors.accent,
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -259,7 +259,7 @@ class _TeamDetailScreenState extends ConsumerState<TeamDetailScreen> {
                         onTap: () =>
                             _showAddMemberSheet(context, team, orgId ?? ''),
                         child: const Icon(Icons.person_add_outlined,
-                            size: 20, color: AppGlassColors.aqua),
+                            size: 20, color: AppGlassColors.accent),
                       ),
                     ],
                   ],
@@ -283,7 +283,7 @@ class _TeamDetailScreenState extends ConsumerState<TeamDetailScreen> {
                       padding: EdgeInsets.all(16),
                       child: Center(
                           child: CircularProgressIndicator(
-                        color: AppGlassColors.aqua,
+                        color: AppGlassColors.accent,
                       ))),
                   error: (e, _) => Padding(
                       padding: const EdgeInsets.all(16),
@@ -385,7 +385,7 @@ class _TeamDetailScreenState extends ConsumerState<TeamDetailScreen> {
                             name: user.displayName,
                             size: 40,
                             backgroundColor:
-                                AppGlassColors.aqua.withValues(alpha: 0.22),
+                                AppGlassColors.accent.withValues(alpha: 0.22),
                           ),
                           title: Text(
                             user.displayName,
@@ -564,7 +564,7 @@ class _SectionCard extends StatelessWidget {
       radius: 22,
       child: Row(
         children: [
-          Icon(icon, color: AppGlassColors.aqua, size: 22),
+          Icon(icon, color: AppGlassColors.accent, size: 22),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -606,7 +606,7 @@ class _MemberTile extends StatelessWidget {
         imageUrl: user.avatarUrl,
         name: user.displayName,
         size: 36,
-        backgroundColor: AppGlassColors.aqua.withValues(alpha: 0.22),
+        backgroundColor: AppGlassColors.accent.withValues(alpha: 0.22),
       ),
       title: Text(user.displayName,
           style: const TextStyle(fontSize: 14, color: AppGlassColors.ink)),

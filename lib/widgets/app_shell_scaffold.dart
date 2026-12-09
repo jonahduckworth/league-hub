@@ -350,21 +350,21 @@ class _AppShellTopFade extends StatelessWidget {
           },
           child: BackdropFilter(
             filter: ui.ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-            child: const DecoratedBox(
+            child: DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                   colors: [
                     AppGlassColors.pageTop,
-                    Color(0xD902050B),
-                    Color(0x5202050B),
-                    Color(0x0002050B),
+                    AppGlassColors.pageTop.withAlpha(0xD9),
+                    AppGlassColors.pageTop.withAlpha(0x52),
+                    AppGlassColors.pageTop.withAlpha(0x00),
                   ],
                   stops: [0, 0.34, 0.72, 1],
                 ),
               ),
-              child: SizedBox.expand(),
+              child: const SizedBox.expand(),
             ),
           ),
         ),

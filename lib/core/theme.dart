@@ -2,23 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'design_system.dart';
+import 'portal_palette.dart';
 
-class AppColors {
-  static const Color primary = Color(0xFF1A3A5C);
-  static const Color primaryLight = Color(0xFF2E75B6);
-  static const Color accent = Color(0xFF4DA3FF);
-  static const Color background = Color(0xFFF5F7FA);
-  static const Color card = Color(0xFFFFFFFF);
-  static const Color text = Color(0xFF1A1A2E);
-  static const Color textSecondary = Color(0xFF6B7280);
-  static const Color textMuted = Color(0xFF9CA3AF);
-  static const Color border = Color(0xFFE5E7EB);
-  static const Color success = Color(0xFF10B981);
-  static const Color warning = Color(0xFFF59E0B);
-  static const Color danger = Color(0xFFEF4444);
-  static const Color shellBlack = Color(0xFF050606);
-  static const Color glassAqua = Color(0xFF67E8D4);
-}
+export 'portal_palette.dart' show AppColors;
 
 class AppTheme {
   static ThemeData get lightTheme {
@@ -35,12 +21,12 @@ class AppTheme {
         onSurface: AppColors.text,
       ),
       splashFactory: InkRipple.splashFactory,
-      splashColor: AppColors.glassAqua.withValues(alpha: 0.1),
-      highlightColor: AppColors.glassAqua.withValues(alpha: 0.055),
+      splashColor: AppColors.glassAccent.withValues(alpha: 0.1),
+      highlightColor: AppColors.glassAccent.withValues(alpha: 0.055),
       visualDensity: VisualDensity.standard,
       scaffoldBackgroundColor: AppColors.background,
       appBarTheme: const AppBarTheme(
-        backgroundColor: AppColors.shellBlack,
+        backgroundColor: AppColors.shellSurface,
         foregroundColor: Colors.white,
         elevation: 0,
         scrolledUnderElevation: 0,
@@ -67,7 +53,7 @@ class AppTheme {
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.shellBlack,
+          backgroundColor: AppColors.shellSurface,
           foregroundColor: Colors.white,
           minimumSize: const Size(48, 48),
           shape: RoundedRectangleBorder(
@@ -78,7 +64,7 @@ class AppTheme {
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          foregroundColor: AppColors.glassAqua,
+          foregroundColor: AppColors.glassAccent,
           minimumSize: const Size(44, 44),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppRadius.control),
@@ -91,7 +77,7 @@ class AppTheme {
         ),
       ),
       floatingActionButtonTheme: const FloatingActionButtonThemeData(
-        backgroundColor: AppColors.glassAqua,
+        backgroundColor: AppColors.glassAccent,
         foregroundColor: Colors.white,
       ),
       inputDecorationTheme: InputDecorationTheme(
@@ -113,14 +99,14 @@ class AppTheme {
             const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       ),
       bottomNavigationBarTheme: const BottomNavigationBarThemeData(
-        backgroundColor: AppColors.shellBlack,
-        selectedItemColor: AppColors.glassAqua,
+        backgroundColor: AppColors.shellSurface,
+        selectedItemColor: AppColors.glassAccent,
         unselectedItemColor: AppColors.textMuted,
         type: BottomNavigationBarType.fixed,
         elevation: 8,
       ),
       progressIndicatorTheme: const ProgressIndicatorThemeData(
-        color: AppColors.glassAqua,
+        color: AppColors.glassAccent,
         linearTrackColor: Color(0x1FFFFFFF),
       ),
       snackBarTheme: SnackBarThemeData(
@@ -135,7 +121,7 @@ class AppTheme {
         ),
       ),
       dialogTheme: DialogThemeData(
-        backgroundColor: AppColors.shellBlack,
+        backgroundColor: AppColors.shellSurface,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.feature),

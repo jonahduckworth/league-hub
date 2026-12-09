@@ -241,7 +241,7 @@ class _AcceptInvitationScreenState
                         children: [
                           Icon(
                             Icons.mail_outline,
-                            color: AppGlassColors.aqua,
+                            color: AppGlassColors.accent,
                             size: 20,
                           ),
                           SizedBox(width: 12),
@@ -268,7 +268,7 @@ class _AcceptInvitationScreenState
                       autocorrect: false,
                       suffixIcon: _invitation != null
                           ? const Icon(Icons.check_circle,
-                              color: AppGlassColors.aqua)
+                              color: AppGlassColors.accent)
                           : null,
                     ),
                     if (_lookupError != null) ...[
@@ -394,7 +394,7 @@ class _AcceptInvitationScreenState
           children: [
             const Row(
               children: [
-                Icon(Icons.check_circle, color: AppGlassColors.aqua, size: 20),
+                Icon(Icons.check_circle, color: AppGlassColors.accent, size: 20),
                 SizedBox(width: 8),
                 Text(
                   'Invitation Found',

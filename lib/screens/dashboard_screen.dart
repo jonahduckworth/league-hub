@@ -108,7 +108,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       child: RefreshIndicator(
         key: const ValueKey('home-refresh-indicator'),
         onRefresh: _refreshHome,
-        color: AppGlassColors.aqua,
+        color: AppGlassColors.accent,
         backgroundColor: AppGlassColors.pageMid,
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(
@@ -193,7 +193,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         icon: Icons.folder_copy_outlined,
         label: 'Policy',
         subtitle: 'Files and rules',
-        accentColor: AppGlassColors.aqua,
+        accentColor: AppGlassColors.accent,
         height: tileHeight,
         onTap: () => context.go('/policy'),
       ),
@@ -906,10 +906,10 @@ class _LeagueLogoQuickLinkIcon extends StatelessWidget {
         width: 42,
         height: 42,
         decoration: BoxDecoration(
-          color: AppGlassColors.aqua.withValues(alpha: 0.14),
+          color: AppGlassColors.accent.withValues(alpha: 0.14),
           shape: BoxShape.circle,
           border:
-              Border.all(color: AppGlassColors.aqua.withValues(alpha: 0.24)),
+              Border.all(color: AppGlassColors.accent.withValues(alpha: 0.24)),
         ),
         child: Center(
           child: Text(
@@ -928,9 +928,9 @@ class _LeagueLogoQuickLinkIcon extends StatelessWidget {
       width: 42,
       height: 42,
       decoration: BoxDecoration(
-        color: AppGlassColors.aqua.withValues(alpha: 0.14),
+        color: AppGlassColors.accent.withValues(alpha: 0.14),
         shape: BoxShape.circle,
-        border: Border.all(color: AppGlassColors.aqua.withValues(alpha: 0.22)),
+        border: Border.all(color: AppGlassColors.accent.withValues(alpha: 0.22)),
       ),
       child: ClipOval(
         child: Padding(
@@ -1036,7 +1036,7 @@ class _WeatherHomeTile extends ConsumerWidget {
           icon: Icons.my_location_outlined,
           title: 'Weather',
           subtitle: 'Locating...',
-          accentColor: AppGlassColors.aqua,
+          accentColor: AppGlassColors.accent,
         ),
       ),
       error: (error, _) {
@@ -1262,7 +1262,7 @@ Color _weatherAccentForCode(int code) {
     return AppGlassColors.inkSecondary;
   }
   if (code >= 95) return AppGlassColors.rose;
-  return AppGlassColors.aqua;
+  return AppGlassColors.accent;
 }
 
 class _HomeProfileCard extends StatelessWidget {
