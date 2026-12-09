@@ -92,12 +92,15 @@ class AppGlassRouteBackground extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GlassPage(
-      background: const AppGlassBackground(),
-      enableBackgroundSampling: false,
-      edgeToEdge: true,
-      statusBarStyle: GlassStatusBarStyle.light,
-      child: child,
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: GlassPage(
+        background: const AppGlassBackground(),
+        enableBackgroundSampling: false,
+        edgeToEdge: true,
+        statusBarStyle: GlassStatusBarStyle.light,
+        child: child,
+      ),
     );
   }
 }
