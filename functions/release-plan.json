@@ -1,10 +1,1 @@
-{
-  "all": false,
-  "targets": [
-    "acceptPortalMembership",
-    "deleteOwnAccount",
-    "onAccountCredentialDeletionPending",
-    "openPortalSession"
-  ],
-  "reason": "Protect invitation redemption and complete shared account deletion after interrupted Firebase Auth or Firestore requests."
-}
+{"all":false,"targets":["syncRefBuddyPortalSchedules"],"reason":"Deploy the HSL/FSL private schedule readiness importer only."}
