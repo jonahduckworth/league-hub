@@ -296,3 +296,61 @@ test("publishes unrelated games while holding a disputed final, and only a match
   assert.throws(() => planRefBuddyPublication([extra, {...final, sourceUid: "wrong-game"}], prior, []),
     /conflicting source identity/);
 });
+
+test("a proof that expires during Firestore reads only writes warning health", async (t) => {
+  const {initializeApp, deleteApp} = require("firebase-admin/app");
+  const app = initializeApp({projectId: "jdb-league-hub"});
+  t.after(() => deleteApp(app));
+  const originalEnv = process.env;
+  process.env = {
+    ...originalEnv,
+    REF_BUDDY_PORTAL_SCHEDULE_ENABLED: "true",
+    REF_BUDDY_PORTAL_SCHEDULE_SECRET: "synthetic-test-secret",
+    FIRESTORE_EMULATOR_HOST: "",
+  };
+  t.after(() => { process.env = originalEnv; });
+  t.mock.timers.enable({apis: ["Date"], now});
+
+  const {db} = require("../lib/helpers");
+  const {syncRefBuddyPortalSchedules} = require("../lib/schedule/refBuddyScheduleSync");
+  const hslPath = "organizations/silent-ice-hsl";
+  const organizationData = organization();
+  const envelope = snapshot(readScheduleIntegration(organizationData, "hsl"));
+  const eventPath = `${hslPath}/scheduleEvents/refbuddy-${identifiers.game}`;
+  const query = {
+    startAt: () => query,
+    endBefore: () => query,
+    limit: () => query,
+  };
+  const document = (path) => ({
+    path,
+    collection: (name) => collection(`${path}/${name}`),
+    get: async () => ({exists: path === hslPath, data: () => organizationData}),
+  });
+  const collection = (path) => ({
+    doc: (id) => document(`${path}/${id}`),
+    orderBy: () => query,
+  });
+  t.mock.method(globalThis, "fetch", async () => new Response(JSON.stringify(envelope)));
+  t.mock.method(db, "collection", collection);
+  const writes = [];
+  let readIncomingGame = false;
+  t.mock.method(db, "runTransaction", async (run) => run({
+    get: async () => ({size: 0, docs: []}),
+    getAll: async (...refs) => refs.map(({path}) => {
+      if (path === eventPath) {
+        readIncomingGame = true;
+        t.mock.timers.setTime(Date.parse(envelope.readiness.expiresAt));
+      }
+      return {exists: true, data: () => path === hslPath ? organizationData : undefined, get: () => undefined};
+    }),
+    set: ({path}, data) => writes.push({path, data}),
+  }));
+
+  await syncRefBuddyPortalSchedules.run({});
+
+  assert.equal(readIncomingGame, true);
+  assert.deepEqual(writes.map(({path}) => path), [`${hslPath}/scheduleSync/state`]);
+  assert.equal(writes[0].data.status, "warning");
+  assert.match(writes[0].data.message, /readiness expired before publication/);
+});

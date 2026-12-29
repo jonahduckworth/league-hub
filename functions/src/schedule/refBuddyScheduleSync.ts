@@ -128,6 +128,9 @@ async function syncPortalSchedule(orgId: string, brand: PortalBrand): Promise<vo
         snapshot.events, currentById, fence.get("lastHeldFinalIds"),
       );
       const partial = heldFinalIds.length > 0;
+      if (snapshot.expiresAt.getTime() <= Date.now()) {
+        throw new ScheduleHold("Ref Buddy schedule readiness expired before publication.");
+      }
       for (const {id: eventId, ...event} of publish) {
         transaction.set(eventCollection.doc(eventId), {
           ...event,
