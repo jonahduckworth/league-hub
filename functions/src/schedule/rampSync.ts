@@ -1,6 +1,6 @@
 import { HttpsError } from "firebase-functions/v2/https";
 import { jphlOrganization, jphlBusy, JphlPace, RampPause } from "./rampPace";
-import { unrelatedJphlCalendar } from "./rampExceptions";
+import { missingJphlIdentity, unrelatedJphlCalendar } from "./rampExceptions";
 import { guestFallbacks, guestGames, splitGuestMigrations, supplementGuests } from "./rampGuests";
 import { isRefBuddyPortalOrganization } from "./refBuddyPortalScope";
 import * as admin from "firebase-admin";
@@ -678,9 +678,16 @@ export async function synchronizeOrganizationSchedule(orgId: string): Promise<Sc
           return false;
         }),
       })));
-    for (const event of incoming) excluded.delete(event.sourceUid);
     // If this was the only source of a game, keep the published schedule.
-    const missingRoute = excluded.size > 0;
+    const missing = new Set([...excluded].map(uid => uid.replace(/@rampinteractive\.com$/, "")));
+    const available = new Set<string>();
+    if (missing.size) {
+      for (const event of incoming) {
+        available.add(event.sourceUid);
+        missing.delete(event.sourceUid.replace(/@rampinteractive\.com$/, ""));
+      }
+    }
+    const missingRoute = missing.size > 0;
     // Legacy records predate sourceSeasonId and belong to the season that was
     // persisted before discovery began, never a newly discovered season.
     const existing = await loadExistingEvents(orgId, integration.legacySourceSeasonId);
@@ -690,7 +697,8 @@ export async function synchronizeOrganizationSchedule(orgId: string): Promise<Sc
     const suspiciousDrop = isSuspiciousScheduleDrop(activeExisting.length, incoming.length);
     const removalsSkipped = missingRoute || guests.length > 0 || failures.length > 0 || unroutableTeams.length > 0 || suspiciousDrop;
     const { migrations, primary } = splitGuestMigrations(existing, incoming, effectiveIntegration.seasonId);
-    const reconciliation = reconcileSchedule(existing.filter((row) => !row.guestOnly), primary, {
+    const candidates = existing.filter((row) => !row.guestOnly && !missingJphlIdentity(row, missing, available));
+    const reconciliation = reconcileSchedule(candidates, primary, {
       sourceSeasonId: effectiveIntegration.seasonId,
       allowRemovals: !removalsSkipped,
       preserveExistingScope: removalsSkipped,

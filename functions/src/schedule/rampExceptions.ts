@@ -32,3 +32,18 @@ export function unrelatedJphlCalendar(
     (event.sourceUid === "leaguegame-" + id || event.sourceUid === "leaguegame-" + id + "@rampinteractive.com") &&
     event.firstTeamName === "18U AAA - " + first && event.secondTeamName === "18U AAA - " + second);
 }
+
+// Disabling removals alone still permits fuzzy replacement. Reserve missing
+// calendar identities, including historical aliases, until a trusted primary
+// feed returns. Verified supplemental feeds continue to use exact matching.
+export function missingJphlIdentity(
+  row: { sourceUid: string; previousSourceUids: string[] },
+  missing: ReadonlySet<string>,
+  available: ReadonlySet<string>,
+): boolean {
+  if (!missing.size) return false;
+  const keys = [row.sourceUid, ...row.previousSourceUids];
+  if (keys.some(uid => available.has(uid))) return false;
+  return keys.some(uid =>
+    missing.has(uid.replace(/@rampinteractive\.com$/, "")));
+}

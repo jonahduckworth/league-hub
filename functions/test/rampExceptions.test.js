@@ -63,3 +63,30 @@ test("offline plan accepts freshness timestamps only and rejects schedule or ide
   assert.throws(() => assertEquivalent(base, { ...fresh, events: {} }));
   assert.throws(() => buildPlan(__dirname, fresh, new Date()), /ENOENT/);
 });
+
+test("a missing route cannot be reused by an unrelated nearby fixture through a prior alias", () => {
+  const { missingJphlIdentity } = require("../lib/schedule/rampExceptions");
+  const { reconcileSchedule } = require("../lib/schedule/rampLogic");
+  const missing = new Set(["leaguegame-2013197"]);
+  const old = {
+    id: "existing", sourceUid: "leaguegame-2013197@rampinteractive.com", previousSourceUids: [],
+    sourceSeasonId: "14553", firstTeamName: "Cowichan", secondTeamName: "Coquitlam",
+    title: "Cowichan vs Coquitlam", startsAt: new Date(0), location: "Rink",
+    isActive: true, teamIds: ["A", "B"], hubIds: [], leagueIds: [],
+  };
+  const incoming = {
+    ...old, startsAt: new Date(16 * 3600_000), title: "Cowichan vs Other",
+    sourceUid: "leaguegame-999", secondTeamName: "Other", teamIds: ["A", "C"],
+  };
+  const reconcile = rows => reconcileSchedule(rows, [incoming], {
+    sourceSeasonId: "14553", allowRemovals: false, preserveExistingScope: true,
+  });
+  assert.equal(reconcile([old]).counts.replaced, 1);
+  for (const row of [old, { ...old, sourceUid: "another", previousSourceUids: [old.sourceUid] }]) {
+    const protectedRows = [row].filter(x => !missingJphlIdentity(x, missing, new Set()));
+    assert.equal(reconcile(protectedRows).counts.replaced, 0);
+    assert.equal(missingJphlIdentity(row, new Set(), new Set()), false);
+    assert.equal(missingJphlIdentity(row, missing, new Set([row.sourceUid])), false);
+  }
+  assert.equal(missingJphlIdentity(incoming, missing, new Set()), false);
+});
