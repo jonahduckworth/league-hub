@@ -42,7 +42,13 @@ export async function callAdmin<T = unknown>(name: CallableName, data: Record<st
   if (!functions) {
     throw new Error("Firebase Functions are not configured for this environment.");
   }
-  const callable = httpsCallable<Record<string, unknown>, T>(functions, name);
+  // Paced JPHL reads can outlast the SDK default. Allow the 540 s server limit plus transit.
+  const pacedSync = name === "adminSyncSchedule" && data.orgId === "JMl7VkKm9tAADBaxxdiI";
+  const callable = httpsCallable<Record<string, unknown>, T>(
+    functions,
+    name,
+    pacedSync ? { timeout: 550_000 } : undefined
+  );
   const result = await callable(data);
   return result.data;
 }
