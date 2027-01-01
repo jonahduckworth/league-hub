@@ -1,3 +1,5 @@
+import { HttpsError } from "firebase-functions/v2/https";
+import { jphlOrganization, jphlBusy, JphlPace, RampPause } from "./rampPace";
 import { guestFallbacks, guestGames, splitGuestMigrations, supplementGuests } from "./rampGuests";
 import { isRefBuddyPortalOrganization } from "./refBuddyPortalScope";
 import * as admin from "firebase-admin";
@@ -153,7 +155,8 @@ function routableTeams(teams: SourceTeam[]): RoutableSourceTeam[] {
   );
 }
 
-async function fetchRampDirectory(baseUrl: string): Promise<string> {
+async function fetchRampDirectory(baseUrl: string, pace?: JphlPace): Promise<string> {
+  await pace?.begin();
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 20_000);
   try {
@@ -164,6 +167,7 @@ async function fetchRampDirectory(baseUrl: string): Promise<string> {
         "User-Agent": "LeagueHub-ScheduleDiscovery/1.0",
       },
     });
+    pace?.check(response);
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const html = await response.text();
     if (!html.toLowerCase().includes("/masterschedule")) {
@@ -178,6 +182,7 @@ async function fetchRampDirectory(baseUrl: string): Promise<string> {
 async function prepareScheduleSource(
   integration: ScheduleIntegration,
   teams: SourceTeam[],
+  pace?: JphlPace,
 ): Promise<PreparedScheduleSource> {
   const fallback = routableTeams(teams);
   if (!integration.autoDiscoverSeason) {
@@ -194,7 +199,7 @@ async function prepareScheduleSource(
   }
 
   try {
-    const html = await fetchRampDirectory(integration.baseUrl);
+    const html = await fetchRampDirectory(integration.baseUrl, pace);
     const discovery = matchRampDirectory(parseRampDirectory(html), teams);
     if (discovery.status !== "matched" || !discovery.discoveredSeasonId) {
       return {
@@ -242,6 +247,7 @@ async function prepareScheduleSource(
       changed,
     };
   } catch (error) {
+    if (error instanceof RampPause) throw error;
     const message = error instanceof Error ? error.message : String(error);
     return {
       integration,
@@ -277,7 +283,9 @@ function associationCalendarUrl(integration: ScheduleIntegration): string {
 async function fetchTeamFeed(
   integration: ScheduleIntegration,
   team: RoutableSourceTeam,
+  pace?: JphlPace,
 ): Promise<FeedResult> {
+  await pace?.begin();
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 20_000);
   try {
@@ -288,6 +296,7 @@ async function fetchTeamFeed(
         "User-Agent": "LeagueHub-ScheduleSync/1.0",
       },
     });
+    pace?.check(response);
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const calendar = await response.text();
     const events = parseRampCalendar(calendar, integration.timezone).map((event) => ({
@@ -305,6 +314,7 @@ async function fetchTeamFeed(
     }));
     return { team, events };
   } catch (error) {
+    if (error instanceof RampPause) throw error;
     return {
       team,
       events: [],
@@ -318,13 +328,14 @@ async function fetchTeamFeed(
 async function fetchFeeds(
   integration: ScheduleIntegration,
   teams: RoutableSourceTeam[],
+  pace?: JphlPace,
 ): Promise<FeedResult[]> {
   const results: FeedResult[] = new Array(teams.length);
   let nextIndex = 0;
-  const workers = Array.from({ length: Math.min(8, teams.length) }, async () => {
+  const workers = Array.from({ length: Math.min(pace ? 1 : 8, teams.length) }, async () => {
     while (nextIndex < teams.length) {
       const index = nextIndex++;
-      results[index] = await fetchTeamFeed(integration, teams[index]);
+      results[index] = await fetchTeamFeed(integration, teams[index], pace);
     }
   });
   await Promise.all(workers);
@@ -334,8 +345,10 @@ async function fetchFeeds(
 async function fetchAssociationFeed(
   integration: ScheduleIntegration,
   teams: SourceTeam[],
+  pace?: JphlPace,
 ): Promise<FeedResult> {
   const source = { id: "association", name: "JPHL association archive" };
+  await pace?.begin();
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 20_000);
   try {
@@ -346,6 +359,7 @@ async function fetchAssociationFeed(
         "User-Agent": "LeagueHub-ScheduleSync/1.0",
       },
     });
+    pace?.check(response);
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const calendar = await response.text();
     const parsed = parseRampCalendar(calendar, integration.timezone);
@@ -357,6 +371,7 @@ async function fetchAssociationFeed(
       events: scopeAssociationEvents(parsed, integration.seasonId, teams),
     };
   } catch (error) {
+    if (error instanceof RampPause) throw error;
     return {
       team: source,
       events: [],
@@ -566,6 +581,46 @@ async function persistDiscoveredRouting(
   await batch.commit();
 }
 
+// Scheduler and admin requests share this lease. The provider budget ends
+// well before the function timeout. A killed invocation cannot hold it forever.
+async function startRefresh(orgId: string, running: FirebaseFirestore.DocumentData): Promise<number | undefined> {
+  if (orgId !== jphlOrganization) {
+    await writeSyncState(orgId, running);
+    return undefined;
+  }
+  const ref = db.collection("organizations").doc(orgId).collection("scheduleSync").doc("state");
+  return db.runTransaction(async (tx) => {
+    const state = (await tx.get(ref)).data() ?? {};
+    const now = Date.now();
+    if (jphlBusy(state, now)) {
+      throw new HttpsError("resource-exhausted", "JPHL sync is already running or paused. The current schedule remains available.");
+    }
+    const lease = now + 600_000;
+    tx.set(ref, {
+      ...running,
+      rampLeaseUntilMs: lease,
+      rampResumeAtMs: admin.firestore.FieldValue.delete(),
+      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+    }, { merge: true });
+    return lease;
+  });
+}
+
+async function finishRefresh(orgId: string, lease: number | undefined, data: FirebaseFirestore.DocumentData) {
+  if (lease === undefined) return writeSyncState(orgId, data);
+  const ref = db.collection("organizations").doc(orgId).collection("scheduleSync").doc("state");
+  await db.runTransaction(async (tx) => {
+    if ((await tx.get(ref)).get("rampLeaseUntilMs") !== lease) {
+      throw new Error("JPHL synchronization was superseded.");
+    }
+    tx.set(ref, {
+      ...data,
+      rampLeaseUntilMs: admin.firestore.FieldValue.delete(),
+      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+    }, { merge: true });
+  });
+}
+
 export async function synchronizeOrganizationSchedule(orgId: string): Promise<ScheduleSyncResult> {
   if (isRefBuddyPortalOrganization(orgId)) {
     throw new Error("This organization uses Ref Buddy schedules.");
@@ -575,32 +630,37 @@ export async function synchronizeOrganizationSchedule(orgId: string): Promise<Sc
   const integration = integrationFromOrg(organization.data() ?? {});
   if (!integration) throw new Error("RAMP schedule integration is not enabled or is incomplete.");
 
-  await writeSyncState(orgId, {
+  const lease = await startRefresh(orgId, {
     status: "running",
     message: "Refreshing RAMP game schedules.",
     lastAttemptAt: admin.firestore.FieldValue.serverTimestamp(),
   });
 
   try {
+    const pace = lease === undefined ? undefined : new JphlPace();
     const configuredTeams = await loadSourceTeams(orgId, integration);
     if (configuredTeams.length === 0) throw new Error("No League Hub teams are configured for RAMP.");
-    const prepared = await prepareScheduleSource(integration, configuredTeams);
+    const prepared = await prepareScheduleSource(integration, configuredTeams, pace);
     const effectiveIntegration = prepared.integration;
     const teams = prepared.teams;
     const feedResults = prepared.feedMode === "association"
-      ? [await fetchAssociationFeed(effectiveIntegration, configuredTeams)]
-      : await fetchFeeds(effectiveIntegration, teams);
+      ? [await fetchAssociationFeed(effectiveIntegration, configuredTeams, pace)]
+      : await fetchFeeds(effectiveIntegration, teams, pace);
     const guests = prepared.discoveryStatus === "warning"
       ? guestFallbacks(orgId, effectiveIntegration, configuredTeams) : [];
-    const guestFeeds = await Promise.all(guests.map(async (guest): Promise<FeedResult> => {
-      const feed = await fetchTeamFeed(effectiveIntegration, guest);
-      if (feed.error) return feed;
-      try {
-        return { ...feed, events: guestGames(guest, feed.events) };
-      } catch {
-        return { ...feed, events: [], error: "Guest feed identity or coverage could not be verified." };
+    const guestFeeds: FeedResult[] = [];
+    for (const guest of guests) {
+      const feed = await fetchTeamFeed(effectiveIntegration, guest, pace);
+      if (feed.error) {
+        guestFeeds.push(feed);
+        continue;
       }
-    }));
+      try {
+        guestFeeds.push({ ...feed, events: guestGames(guest, feed.events) });
+      } catch {
+        guestFeeds.push({ ...feed, events: [], error: "Guest feed identity or coverage could not be verified." });
+      }
+    }
     const results = [...feedResults, ...guestFeeds];
     const failures = results.filter((result) => result.error);
     const unroutableTeams = prepared.unroutableTeams.filter((team) =>
@@ -623,6 +683,7 @@ export async function synchronizeOrganizationSchedule(orgId: string): Promise<Sc
     const guestHolds = supplementGuests(reconciliation, existing, [
       ...migrations, ...guestFeeds.flatMap((feed) => feed.events),
     ]);
+    pace?.checkTime();
     await writeReconciliation(orgId, reconciliation);
 
     const routingAutoUpdated = prepared.discoveryStatus === "matched" &&
@@ -665,7 +726,7 @@ export async function synchronizeOrganizationSchedule(orgId: string): Promise<Sc
       ...reconciliation.counts,
       removalsSkipped,
     };
-    await writeSyncState(orgId, {
+    await finishRefresh(orgId, lease, {
       ...result,
       lastSuccessAt: admin.firestore.FieldValue.serverTimestamp(),
       failedTeams: [
@@ -684,7 +745,16 @@ export async function synchronizeOrganizationSchedule(orgId: string): Promise<Sc
     return result;
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    await writeSyncState(orgId, { status: "error", message });
+    if (error instanceof RampPause) {
+      await finishRefresh(orgId, lease, {
+        status: "warning",
+        message,
+        removalsSkipped: true,
+        ...(error.resumeAtMs ? { rampResumeAtMs: error.resumeAtMs } : {}),
+      });
+      throw new HttpsError("resource-exhausted", message);
+    }
+    await finishRefresh(orgId, lease, { status: "error", message });
     throw error;
   }
 }
