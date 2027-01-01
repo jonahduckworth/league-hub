@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { guestFallbacks, guestGames, supplementGuests } = require("../lib/schedule/rampGuests");
+const { guestFallbacks, guestGames, splitGuestMigrations, supplementGuests } = require("../lib/schedule/rampGuests");
 const { reconcileSchedule } = require("../lib/schedule/rampLogic");
 
 const org = "JMl7VkKm9tAADBaxxdiI";
@@ -80,11 +80,29 @@ test("prior aliases, reused IDs, disabled rows and historical conflicts stay hel
     [{ ...existing, sourceUid: "other", previousSourceUids: [game.sourceUid] }],
     [{ ...existing, isActive: false }],
     [{ ...existing, firstScore: 10 }],
+    [{ ...existing, firstTeamId: "old" }],
+    [{ ...existing, secondTeamId: "old" }],
     [{ ...existing, firstTeamName: "changed" }],
   ]) {
     const plan = reconcile();
     assert.equal(supplementGuests(plan, rows, events), 1);
     assert.deepEqual(plan.upserts, []);
     assert.deepEqual(plan.removals, []);
+  }
+});
+
+test("incoming primary aliases cannot duplicate guest records or displace their final scores", () => {
+  const prior = [{ ...existing, guestOnly: true }];
+  for (const suffix of ["", "@rampinteractive.com"]) {
+    const observation = { ...events[0], sourceUid: game.sourceUid + suffix };
+    const { primary, migrations } = splitGuestMigrations(prior, [observation], game.sourceSeasonId);
+    assert.deepEqual(primary, []);
+    const plan = reconcile(primary);
+    assert.equal(supplementGuests(plan, prior, [{ ...migrations[0], secondScore: 7 }]), 1);
+    assert.deepEqual(plan.upserts, []);
+    assert.equal(supplementGuests(plan, prior, migrations), 0);
+    assert.equal(plan.upserts.length, 1);
+    assert.equal(plan.upserts[0].id, "retained");
+    assert.equal(plan.upserts[0].event.sourceUid, game.sourceUid);
   }
 });

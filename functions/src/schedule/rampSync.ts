@@ -1,4 +1,4 @@
-import { guestFallbacks, guestGames, supplementGuests } from "./rampGuests";
+import { guestFallbacks, guestGames, splitGuestMigrations, supplementGuests } from "./rampGuests";
 import { isRefBuddyPortalOrganization } from "./refBuddyPortalScope";
 import * as admin from "firebase-admin";
 import { logger } from "firebase-functions";
@@ -614,16 +614,15 @@ export async function synchronizeOrganizationSchedule(orgId: string): Promise<Sc
     );
     const suspiciousDrop = isSuspiciousScheduleDrop(activeExisting.length, incoming.length);
     const removalsSkipped = guests.length > 0 || failures.length > 0 || unroutableTeams.length > 0 || suspiciousDrop;
-    // A supplemental-only fixture may migrate to a primary calendar under
-    // its exact ID, but must never be recycled for an unrelated new game.
-    const primaryIds = new Set(incoming.map((event) => event.sourceUid));
-    const primaryExisting = existing.filter((event) => !event.guestOnly || primaryIds.has(event.sourceUid));
-    const reconciliation = reconcileSchedule(primaryExisting, incoming, {
+    const { migrations, primary } = splitGuestMigrations(existing, incoming, effectiveIntegration.seasonId);
+    const reconciliation = reconcileSchedule(existing.filter((row) => !row.guestOnly), primary, {
       sourceSeasonId: effectiveIntegration.seasonId,
       allowRemovals: !removalsSkipped,
       preserveExistingScope: removalsSkipped,
     });
-    const guestHolds = supplementGuests(reconciliation, existing, guestFeeds.flatMap((feed) => feed.events));
+    const guestHolds = supplementGuests(reconciliation, existing, [
+      ...migrations, ...guestFeeds.flatMap((feed) => feed.events),
+    ]);
     await writeReconciliation(orgId, reconciliation);
 
     const routingAutoUpdated = prepared.discoveryStatus === "matched" &&
@@ -633,7 +632,7 @@ export async function synchronizeOrganizationSchedule(orgId: string): Promise<Sc
       effectiveIntegration.seasonId !== integration.seasonId;
 
     const discoveryWarning = prepared.discoveryStatus === "warning";
-    const status = removalsSkipped || discoveryWarning ? "warning" : "ok";
+    const status = removalsSkipped || discoveryWarning || guestHolds > 0 ? "warning" : "ok";
     const summary = unroutableTeams.length > 0
       ? `${unroutableTeams.length} team${unroutableTeams.length === 1 ? " is" : "s are"} missing fallback routes; missing games were preserved. ${prepared.discoveryMessage}`
       : failures.length > 0
@@ -645,9 +644,9 @@ export async function synchronizeOrganizationSchedule(orgId: string): Promise<Sc
           : seasonAutoUpdated
             ? `Detected and synchronized JPHL season ${effectiveIntegration.seasonId} automatically.`
             : "RAMP game schedules are up to date.";
-    const message = guests.length > 0
+    const message = guests.length > 0 || guestHolds > 0
       ? summary + " Checked " + guests.length + " supplemental calendars. Held " + guestHolds +
-        " conflicting game IDs. Missing games were preserved."
+        " conflicting game IDs." + (removalsSkipped ? " Missing games were preserved." : "")
       : summary;
     const result: ScheduleSyncResult = {
       status,

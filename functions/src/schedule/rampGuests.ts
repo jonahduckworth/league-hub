@@ -76,6 +76,21 @@ function canonical(uid: string): string {
   return uid.replace(/@rampinteractive\.com$/, "");
 }
 
+// Recheck every primary UID that collides with a previous supplemental
+// record, including suffix variants. None may go through fuzzy replacement.
+export function splitGuestMigrations(
+  existing: ExistingScheduleEvent[], incoming: IncomingScheduleEvent[], season: string,
+) {
+  const ids = new Set(existing.filter((x) => x.guestOnly && x.sourceSeasonId === season)
+    .flatMap((x) => [x.sourceUid, ...x.previousSourceUids].map(canonical)));
+  const migrations: IncomingScheduleEvent[] = [];
+  const primary: IncomingScheduleEvent[] = [];
+  for (const row of incoming) {
+    (ids.has(canonical(row.sourceUid)) ? migrations : primary).push(row);
+  }
+  return { migrations, primary };
+}
+
 function identical(first: IncomingScheduleEvent, second: IncomingScheduleEvent): boolean {
   return first.startsAt.getTime() === second.startsAt.getTime() &&
     first.endsAt.getTime() === second.endsAt.getTime() &&
@@ -120,7 +135,12 @@ export function supplementGuests(
     const sources = [base, ...rows];
     const ids = (key: "firstTeamId" | "secondTeamId") =>
       new Set(sources.map((x) => x[key]).filter(Boolean));
-    if (ids("firstTeamId").size > 1 || ids("secondTeamId").size > 1) {
+    const sideConflict = (key: "firstTeamId" | "secondTeamId") => {
+      const proposed = ids(key);
+      const original = prior?.[key];
+      return proposed.size > 1 || (original && proposed.size && !proposed.has(original));
+    };
+    if (sideConflict("firstTeamId") || sideConflict("secondTeamId")) {
       held++;
       continue;
     }
