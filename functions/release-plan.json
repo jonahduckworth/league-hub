@@ -1,10 +1,7 @@
 {
   "all": false,
   "targets": [
-    "acceptPortalMembership",
-    "deleteOwnAccount",
-    "onAccountCredentialDeletionPending",
-    "openPortalSession"
+    "syncRampSchedules"
   ],
-  "reason": "Protect invitation redemption and complete shared account deletion after interrupted Firebase Auth or Firestore requests."
+  "reason": "Check four verified supplemental JPHL 18U calendars without authorizing removals or overriding conflicting source identities."
 }
