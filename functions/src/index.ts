@@ -70,3 +70,4 @@ export {
 } from "./structureChatRooms";
 export {infoCentreList, infoCentreUpsert, infoCentreReveal} from "./infoCentre";
 export {acceptPortalMembership, ensurePortalAccountSignup, openPortalSession} from "./portalMembership";
+export { receiveRefBuddyCalendar } from "./schedule/portalReceiver";
