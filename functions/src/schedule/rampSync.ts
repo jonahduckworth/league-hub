@@ -1,5 +1,6 @@
 import { HttpsError } from "firebase-functions/v2/https";
 import { jphlOrganization, jphlBusy, JphlPace, RampPause } from "./rampPace";
+import { unrelatedJphlCalendar } from "./rampExceptions";
 import { guestFallbacks, guestGames, splitGuestMigrations, supplementGuests } from "./rampGuests";
 import { isRefBuddyPortalOrganization } from "./refBuddyPortalScope";
 import * as admin from "firebase-admin";
@@ -665,7 +666,21 @@ export async function synchronizeOrganizationSchedule(orgId: string): Promise<Sc
     const failures = results.filter((result) => result.error);
     const unroutableTeams = prepared.unroutableTeams.filter((team) =>
       !guests.some((guest) => guest.id === team.id));
-    const incoming = aggregateEvents(feedResults);
+    // Filter before aggregating. Dropping a team from an aggregated event
+    // would also discard valid coverage contributed by a different feed.
+    const excluded = new Set<string>();
+    const incoming = aggregateEvents(!pace || prepared.feedMode === "association" ? feedResults :
+      feedResults.map((feed) => ({
+        ...feed,
+        events: feed.events.filter((event) => {
+          if (!unrelatedJphlCalendar(orgId, effectiveIntegration, feed.team, event)) return true;
+          excluded.add(event.sourceUid);
+          return false;
+        }),
+      })));
+    for (const event of incoming) excluded.delete(event.sourceUid);
+    // If this was the only source of a game, keep the published schedule.
+    const missingRoute = excluded.size > 0;
     // Legacy records predate sourceSeasonId and belong to the season that was
     // persisted before discovery began, never a newly discovered season.
     const existing = await loadExistingEvents(orgId, integration.legacySourceSeasonId);
@@ -673,7 +688,7 @@ export async function synchronizeOrganizationSchedule(orgId: string): Promise<Sc
       event.isActive && event.sourceSeasonId === effectiveIntegration.seasonId,
     );
     const suspiciousDrop = isSuspiciousScheduleDrop(activeExisting.length, incoming.length);
-    const removalsSkipped = guests.length > 0 || failures.length > 0 || unroutableTeams.length > 0 || suspiciousDrop;
+    const removalsSkipped = missingRoute || guests.length > 0 || failures.length > 0 || unroutableTeams.length > 0 || suspiciousDrop;
     const { migrations, primary } = splitGuestMigrations(existing, incoming, effectiveIntegration.seasonId);
     const reconciliation = reconcileSchedule(existing.filter((row) => !row.guestOnly), primary, {
       sourceSeasonId: effectiveIntegration.seasonId,
@@ -686,7 +701,7 @@ export async function synchronizeOrganizationSchedule(orgId: string): Promise<Sc
     pace?.checkTime();
     await writeReconciliation(orgId, reconciliation);
 
-    const routingAutoUpdated = prepared.discoveryStatus === "matched" &&
+    const routingAutoUpdated = !missingRoute && prepared.discoveryStatus === "matched" &&
       prepared.changed && failures.length === 0 && unroutableTeams.length === 0;
     if (routingAutoUpdated) await persistDiscoveredRouting(orgId, prepared);
     const seasonAutoUpdated = routingAutoUpdated &&
@@ -698,6 +713,8 @@ export async function synchronizeOrganizationSchedule(orgId: string): Promise<Sc
       ? `${unroutableTeams.length} team${unroutableTeams.length === 1 ? " is" : "s are"} missing fallback routes; missing games were preserved. ${prepared.discoveryMessage}`
       : failures.length > 0
       ? `${failures.length} team feed${failures.length === 1 ? "" : "s"} failed; missing games were preserved.`
+      : missingRoute
+        ? "An unrelated team calendar was the only route for a game. Missing games were preserved."
       : suspiciousDrop
         ? "The feed returned an unusually small schedule; missing games were preserved."
         : discoveryWarning
