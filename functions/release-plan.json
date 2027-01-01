@@ -1,10 +1,5 @@
 {
   "all": false,
-  "targets": [
-    "acceptPortalMembership",
-    "deleteOwnAccount",
-    "onAccountCredentialDeletionPending",
-    "openPortalSession"
-  ],
-  "reason": "Protect invitation redemption and complete shared account deletion after interrupted Firebase Auth or Firestore requests."
+  "targets": ["receiveRefBuddyCalendar"],
+  "reason": "Receive signed HSL and FSL calendar snapshots from the private Ref Buddy publisher. Each league requires a separately authorized first projection. No assignment or alert integration."
 }
