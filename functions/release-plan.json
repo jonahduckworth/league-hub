@@ -1,5 +1,8 @@
 {
   "all": false,
-  "targets": ["receiveRefBuddyCalendar"],
-  "reason": "Receive signed HSL and FSL calendar snapshots from the private Ref Buddy publisher. Each league requires a separately authorized first projection. No assignment or alert integration."
+  "targets": [
+    "syncRampSchedules",
+    "adminSyncSchedule"
+  ],
+  "reason": "Pace JPHL directory and calendar reads and coordinate manual and automatic requests. Preserve the last published schedule on provider holds."
 }
