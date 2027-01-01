@@ -106,3 +106,13 @@ test("repeat observations are idempotent and prior scores survive partial data",
   assert.equal(reconcile([event({ scores: [1, 2] })], existing).changed.length, 1);
   assert.throws(() => reconcile([row], new Map([[row.id, { ...row.event, source: "ramp" }]])));
 });
+
+test("do not coerce signed lists into scalar identifiers or clock strings", () => {
+  const s = packet();
+  assert.throws(() => signed({ ...s, held: [["leaguegame-1234567"]] }));
+  s.games[0].uid = [s.games[0].uid];
+  assert.throws(() => signed(s));
+  for (const key of ["zone", "uid", "localStart", "localEnd"])
+    assert.throws(() => event({ [key]: [game[key]] }));
+  assert.throws(() => event({ divisions: [["32763"], "28374"] }));
+});

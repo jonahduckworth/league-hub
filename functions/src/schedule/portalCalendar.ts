@@ -93,7 +93,14 @@ export function authenticate(
   requireCalendar(
     Array.isArray(s.games) &&
       Array.isArray(s.held) &&
-      s.held.every((v) => id.test(v)) &&
+      s.held.every((v) => typeof v === "string" && id.test(v)) &&
+      s.games.every(
+        (g) =>
+          typeof g.uid === "string" &&
+          id.test(g.uid) &&
+          Array.isArray(g.divisions) &&
+          g.divisions.every((d) => typeof d === "string"),
+      ) &&
       s.games.length >= (s.brand === "hsl" ? 1800 : 700) &&
       s.games.length <= 2600 &&
       s.held.length <= 100 &&
@@ -130,7 +137,9 @@ export function project(brand: Brand, season: string, game: Game, teams: Team[],
   const roster: Record<string, string> = groups[brand];
   const divisions = game.divisions.map((d) => roster[d]);
   requireCalendar(
-    id.test(game.uid) &&
+    typeof game.uid === "string" &&
+      id.test(game.uid) &&
+      game.divisions.every((d) => typeof d === "string") &&
       divisions.includes(game.division) &&
       (divisions.length === 1 || (brand === "hsl" && [...game.divisions].sort().join(",") === "28374,32763")),
   );
@@ -153,6 +162,7 @@ export function project(brand: Brand, season: string, game: Game, teams: Team[],
       game.end < Date.UTC(2027, 7, 1) / 1000 &&
       game.end - game.start >= 1800 &&
       game.end - game.start <= 14400 &&
+      typeof game.zone === "string" &&
       /^America\/(Edmonton|Vancouver|Regina|Toronto|Winnipeg)$/.test(game.zone),
   );
   // Use the producer's pinned rink timezone database rather than the Node host's version.
@@ -161,7 +171,11 @@ export function project(brand: Brand, season: string, game: Game, teams: Team[],
     [game.localEnd, game.end],
   ] as const) {
     const offset = epoch - Date.parse(stamp + ":00Z") / 1000;
-    requireCalendar(/^202[67]-\d\d-\d\dT\d\d:\d\d$/.test(stamp) && [4, 5, 6, 7, 8].includes(offset / 3600));
+    requireCalendar(
+      typeof stamp === "string" &&
+        /^202[67]-\d\d-\d\dT\d\d:\d\d$/.test(stamp) &&
+        [4, 5, 6, 7, 8].includes(offset / 3600),
+    );
   }
   const final = game.scores !== null;
   if (final)
