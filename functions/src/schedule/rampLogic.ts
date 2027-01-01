@@ -46,6 +46,10 @@ export type ExistingScheduleEvent = {
   leagueIds: string[];
   isActive: boolean;
   sourceMissingSince?: Date;
+  status?: string;
+  firstScore?: number;
+  secondScore?: number;
+  guestOnly?: boolean;
 };
 
 export type ReconciledUpsert = {
@@ -53,6 +57,7 @@ export type ReconciledUpsert = {
   event: IncomingScheduleEvent;
   previousSourceUids: string[];
   kind: "added" | "updated" | "replaced";
+  guestOnly?: boolean;
 };
 
 export type ReconciliationResult = {

@@ -1,3 +1,4 @@
+import { guestFallbacks, guestGames, supplementGuests } from "./rampGuests";
 import { isRefBuddyPortalOrganization } from "./refBuddyPortalScope";
 import * as admin from "firebase-admin";
 import { logger } from "firebase-functions";
@@ -455,6 +456,10 @@ async function loadExistingEvents(
         ? data.leagueIds.filter((value): value is string => typeof value === "string")
         : [],
       isActive: data.isActive !== false,
+      guestOnly: data.guestOnly === true,
+      status: optionalString(data.status),
+      firstScore: typeof data.firstScore === "number" ? data.firstScore : undefined,
+      secondScore: typeof data.secondScore === "number" ? data.secondScore : undefined,
       sourceMissingSince: data.sourceMissingSince ? toDate(data.sourceMissingSince) : undefined,
     };
   });
@@ -484,6 +489,7 @@ async function writeReconciliation(
     const localFields = localScheduleFields(event);
     await addWrite(events.doc(upsert.id), {
       source: "ramp",
+      ...(upsert.guestOnly ? { guestOnly: true } : {}),
       sourceSeasonId: event.sourceSeasonId,
       sourceUid: event.sourceUid,
       previousSourceUids: upsert.previousSourceUids,
@@ -584,8 +590,21 @@ export async function synchronizeOrganizationSchedule(orgId: string): Promise<Sc
     const feedResults = prepared.feedMode === "association"
       ? [await fetchAssociationFeed(effectiveIntegration, configuredTeams)]
       : await fetchFeeds(effectiveIntegration, teams);
-    const failures = feedResults.filter((result) => result.error);
-    const unroutableTeams = prepared.unroutableTeams;
+    const guests = prepared.discoveryStatus === "warning"
+      ? guestFallbacks(orgId, effectiveIntegration, configuredTeams) : [];
+    const guestFeeds = await Promise.all(guests.map(async (guest): Promise<FeedResult> => {
+      const feed = await fetchTeamFeed(effectiveIntegration, guest);
+      if (feed.error) return feed;
+      try {
+        return { ...feed, events: guestGames(guest, feed.events) };
+      } catch {
+        return { ...feed, events: [], error: "Guest feed identity or coverage could not be verified." };
+      }
+    }));
+    const results = [...feedResults, ...guestFeeds];
+    const failures = results.filter((result) => result.error);
+    const unroutableTeams = prepared.unroutableTeams.filter((team) =>
+      !guests.some((guest) => guest.id === team.id));
     const incoming = aggregateEvents(feedResults);
     // Legacy records predate sourceSeasonId and belong to the season that was
     // persisted before discovery began, never a newly discovered season.
@@ -594,12 +613,17 @@ export async function synchronizeOrganizationSchedule(orgId: string): Promise<Sc
       event.isActive && event.sourceSeasonId === effectiveIntegration.seasonId,
     );
     const suspiciousDrop = isSuspiciousScheduleDrop(activeExisting.length, incoming.length);
-    const removalsSkipped = failures.length > 0 || unroutableTeams.length > 0 || suspiciousDrop;
-    const reconciliation = reconcileSchedule(existing, incoming, {
+    const removalsSkipped = guests.length > 0 || failures.length > 0 || unroutableTeams.length > 0 || suspiciousDrop;
+    // A supplemental-only fixture may migrate to a primary calendar under
+    // its exact ID, but must never be recycled for an unrelated new game.
+    const primaryIds = new Set(incoming.map((event) => event.sourceUid));
+    const primaryExisting = existing.filter((event) => !event.guestOnly || primaryIds.has(event.sourceUid));
+    const reconciliation = reconcileSchedule(primaryExisting, incoming, {
       sourceSeasonId: effectiveIntegration.seasonId,
       allowRemovals: !removalsSkipped,
       preserveExistingScope: removalsSkipped,
     });
+    const guestHolds = supplementGuests(reconciliation, existing, guestFeeds.flatMap((feed) => feed.events));
     await writeReconciliation(orgId, reconciliation);
 
     const routingAutoUpdated = prepared.discoveryStatus === "matched" &&
@@ -610,7 +634,7 @@ export async function synchronizeOrganizationSchedule(orgId: string): Promise<Sc
 
     const discoveryWarning = prepared.discoveryStatus === "warning";
     const status = removalsSkipped || discoveryWarning ? "warning" : "ok";
-    const message = unroutableTeams.length > 0
+    const summary = unroutableTeams.length > 0
       ? `${unroutableTeams.length} team${unroutableTeams.length === 1 ? " is" : "s are"} missing fallback routes; missing games were preserved. ${prepared.discoveryMessage}`
       : failures.length > 0
       ? `${failures.length} team feed${failures.length === 1 ? "" : "s"} failed; missing games were preserved.`
@@ -621,6 +645,10 @@ export async function synchronizeOrganizationSchedule(orgId: string): Promise<Sc
           : seasonAutoUpdated
             ? `Detected and synchronized JPHL season ${effectiveIntegration.seasonId} automatically.`
             : "RAMP game schedules are up to date.";
+    const message = guests.length > 0
+      ? summary + " Checked " + guests.length + " supplemental calendars. Held " + guestHolds +
+        " conflicting game IDs. Missing games were preserved."
+      : summary;
     const result: ScheduleSyncResult = {
       status,
       message,
@@ -631,10 +659,10 @@ export async function synchronizeOrganizationSchedule(orgId: string): Promise<Sc
         ? { discoveredSeasonId: prepared.discovery.discoveredSeasonId }
         : {}),
       seasonAutoUpdated,
-      teamFeedsTotal: feedResults.length + unroutableTeams.length,
-      teamFeedsSucceeded: feedResults.length - failures.length,
+      teamFeedsTotal: results.length + unroutableTeams.length,
+      teamFeedsSucceeded: results.length - failures.length,
       teamFeedsFailed: failures.length + unroutableTeams.length,
-      eventCount: incoming.length,
+      eventCount: reconciliation.upserts.length,
       ...reconciliation.counts,
       removalsSkipped,
     };
