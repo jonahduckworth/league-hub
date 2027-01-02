@@ -4,5 +4,5 @@
     "syncRampSchedules",
     "adminSyncSchedule"
   ],
-  "reason": "Pace JPHL directory and calendar reads and coordinate manual and automatic requests. Preserve the last published schedule on provider holds."
+  "reason": "Prevent nine exact unrelated JPHL calendar routes from adding incorrect event audiences on manual and scheduled refreshes. No trigger or permission changes."
 }
